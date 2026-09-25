@@ -62,8 +62,8 @@
 |---|---|---|
 | GPU | RTX 3060 12G | RTX 3090 24G |
 | 进程管理 | **supervisord** | **systemd**（`comfyui.service`） |
-| 运行环境 | base conda，Python 3.12，torch 2.12.1 | 生产 env `comfyui2`（v0.37.0）+ 旧 env `comfyui`（回滚） |
-| ComfyUI 版本 | v0.33.1 | 生产 v0.37.0（Py3.13/torch2.14）；备份 v0.33.1 |
+| 运行环境 | base conda，Python 3.12，torch 2.12.1 | 生产 env `comfyui`（v0.37.0，由 `comfyui2` 改名；旧 env/回滚点已清理） |
+| ComfyUI 版本 | v0.33.1 | 生产 v0.37.0（Py3.13/torch2.14）；旧版本已清理 |
 | 共享盘路径 | `/public` | `/public/comfyui/shared` |
 | 共享挂载 | models + custom_nodes + cache_models(→~/.cache)；**workflows 未挂载** | models + workflows（cache_models、custom_nodes 按设计不挂，见 §7.2） |
 | 自定义节点 | 6 个 | 77 个（10 禁用 / 67 生效） |
