@@ -196,7 +196,7 @@ python main.py --cpu --disable-all-custom-nodes --enable-manager --listen 127.0.
 
 ## 6. 迁移节点
 
-> 状态：✅ 已完成（9 个节点补齐依赖，nunchaku 已禁用）。
+> 状态：✅ 已完成。主清单 78 个节点（5 个禁用），零 `IMPORT FAILED`。
 
 ### 6.1 复制节点
 
@@ -222,7 +222,19 @@ done
 
 模型不迁移、不复制。
 
-### 6.3 收集报错
+### 6.3 按主清单补齐节点
+
+主清单（迁移用）已入库：`custom_nodes.list.full`（77 个去重 repo；`ComfyUI-Manager` 由 pip 提供，跳过）。
+服务器放置于 `/home/linux/custom_nodes.list.full`。
+
+```bash
+# 仓库脚本：只 clone 缺失节点到 $NEW_DIR/custom_nodes（跳过已存在 / .disabled / ComfyUI-Manager）
+ENV_NAME=comfyui2 DEST_DIR="$NEW_DIR" bash scripts/install_custom_nodes2.sh
+```
+
+**实测（2026-09-25）：** 33 → 78；clone 成功 46，其余 `SKIP`。补的正是主清单里旧环境没有的节点。
+
+### 6.4 收集报错
 
 ```bash
 cd "$NEW_DIR"
@@ -247,7 +259,24 @@ python main.py --cpu --enable-manager --listen 127.0.0.1 --port 8001 2>&1 | tee 
 
 > 另有节点在启动时自装依赖（compel、deep-translator、argostranslate、googletrans-py、pyOpenSSL 等），连带装入 notebook/jupyterlab/spacy 等，属预期，暂不清理；torch 未被改动。
 
-### 6.4 补依赖
+**实测第二轮（补主清单 46 个节点后）：**
+
+| 节点 | 缺失模块 |
+|---|---|
+| ComfyUI_LayerStyle / ComfyUI_LayerStyle_Advance | `blend_modes` |
+| ComfyUI-Impact-Pack | `piexif`；另依赖 `sam2` → `hydra` |
+| ComfyUI-Impact-Subpack | `dill` |
+| ComfyUI-LaMA-Preprocessor | `pandas` |
+| ComfyUI-Bringing-Old-Photos-Back-to-Life | `dlib`（py3.13 无轮子） |
+| ComfyUI-SAM2 | `hydra`（且要求 numpy<2） |
+| ComfyUI-Crystools | `deepdiff` |
+| facerestore_cf | `lpips` |
+| ComfyUI-Inspyrenet-Rembg | `transparent_background` |
+| ComfyUI_FizzNodes | `numexpr` |
+| ComfyUI-MingNodes | `litelama` |
+| ComfyUI-N-Nodes | `moviepy.editor` / `model.pytorch_msssim` / `llama_cpp` |
+
+### 6.5 补依赖
 
 ```bash
 cd "$NEW_DIR"
@@ -273,13 +302,25 @@ done
 
 **实测（2026-09-25）：** 9 个节点全部补齐；补装 `segment-anything==1.0`；`torch 2.14.0+cu130`、`numpy 2.5.3`、`pip check` 干净，无 torch/numpy 降级。
 
-### 6.5 不兼容 / 可选禁用清单
+**扩节点后补依赖（仓库脚本）：**
+
+```bash
+# 用 PIP_CONSTRAINT 锁死 numpy==2.5.3：任何节点若要求降级 numpy 会直接报错（识别不兼容），而非被静默降级
+bash scripts/install_deps_missing.sh 2>&1 | tee /tmp/deps_missing.log
+```
+
+实测：全部成功，`torch/numpy/torchvision` 全程不变（`2.14.0+cu130 / 2.5.3 / 0.29.0+cu130`）。
+关键点：装 `hydra-core` **同时救活 `ComfyUI-SAM2` 与 `ComfyUI-Impact-Pack`**——后者 `from sam2.sam2_image_predictor import ...` 用的是 SAM2 节点自带的 `sam2` 包，而该包 `import hydra`。
+
+### 6.6 不兼容 / 可选禁用清单
 
 | 组件 | 原因 | 处理 |
 |---|---|---|
 | `ComfyUI-nunchaku` | 需 nunchaku wheel（最高 torch 2.12），本环境 torch 2.14 | 已禁用 |
 | `comfyui-mixlab-nodes` | 非必需；全局 patch aiohttp，借 Manager 联网时刷 `Use Proxy` 日志 | 已禁用 |
 | `AIGODLIKE-COMFYUI-TRANSLATION` | 已停止维护；ComfyUI 官方已内置 i18n 翻译 | 已禁用 |
+| `ComfyUI-Bringing-Old-Photos-Back-to-Life` | 需 `dlib==19.24.1`，py3.13 无轮子、源码编译不过 | 已禁用 |
+| `ComfyUI-N-Nodes` | 启动自装 `llama_cpp`（仅支持 py3.9/3.10/3.11）；`moviepy.editor`（moviepy 2.x 已移除）；`model.pytorch_msssim` 缺失 | 已禁用 |
 | `xformers` | 不在官方 baseline，且会拉低 torch | 不安装 |
 | `segment_anything` | 可安装，非不兼容 | 已装 `segment-anything==1.0` |
 
@@ -290,22 +331,56 @@ cd "$NEW_DIR/custom_nodes"
 mv ComfyUI-nunchaku ComfyUI-nunchaku.disabled
 mv comfyui-mixlab-nodes comfyui-mixlab-nodes.disabled
 mv AIGODLIKE-COMFYUI-TRANSLATION AIGODLIKE-COMFYUI-TRANSLATION.disabled
+mv ComfyUI-Bringing-Old-Photos-Back-to-Life ComfyUI-Bringing-Old-Photos-Back-to-Life.disabled
+mv ComfyUI-N-Nodes ComfyUI-N-Nodes.disabled
 ```
 
 > 其余「前端 legacy API」DEPRECATION 警告来自 `ComfyUI_smZNodes`、`ComfyUI_Custom_Nodes_AlekPet`、`ComfyUI-Easy-Use`、`ComfyUI-Custom-Scripts`、`comfyui-art-venture` 等仍在使用旧前端路径（`scripts/ui.js` 等），当前仅警告、不影响出图；是否禁用取决于各自工作流是否用到，非强制。
 
 > 补充：日志里成片 `Use Proxy: http://...` 来自 `comfyui-mixlab-nodes/__init__.py:446`（它 patch 了 `aiohttp.ClientSession._request`，每请求打一行）；触发源是 ComfyUI-Manager 启动时一次性全量拉取 `api.comfy.org/nodes`（`network_mode=public`，30 条/页，约 180+ 页）。属一次性任务，缓存写入 `user/__manager/cache/` 后不再刷；禁用 mixlab 即不再打印。
 
-### 6.6 全节点冒烟
+### 6.7 工作流接入原生「工作流」侧栏
+
+ComfyUI 原生侧栏读 `$NEW_DIR/user/default/workflows`，而迁移来的工作流在 `$NEW_DIR/my_workflows`（该目录只有 `comfyui-workspace-manager` 会读），所以原生侧栏是空的。软链接即可：
+
+```bash
+DEST="$NEW_DIR/user/default/workflows"; SRC="$NEW_DIR/my_workflows"
+mkdir -p "$DEST"
+# 用「相对」软链，切换 mv ComfyUI2 → ComfyUI 后依然有效
+for item in "$SRC"/*; do ln -sfn "../../../my_workflows/$(basename "$item")" "$DEST/$(basename "$item")"; done
+```
+
+> 注意：**必须用相对路径**。用绝对路径（`/home/linux/ComfyUI2/...`）的话，第 8 章 `mv ComfyUI2 ComfyUI` 之后软链会全部失效。
+
+验证（token 见启动日志 `For direct API calls, use token=...`）：
+
+```bash
+curl -H "Authorization: Bearer <token>" \
+  "http://127.0.0.1:8001/api/userdata?dir=workflows&recurse=true"
+```
+
+应返回工作流列表（`advanced/...`、`flux/...`、`flux2/...`、`qwen/...`、SUPIR）。
+
+### 6.8 依赖收尾
+
+`transparent-background` 带入的 `rembg` 要 `pillow>=12.1.0`，而残留的 `moviepy` 要 `pillow<12.0`，二者互斥；`moviepy` 无任何活跃节点使用、也无人依赖，直接卸载：
+
+```bash
+pip install --no-cache-dir -U "pillow>=12.1.0"
+pip uninstall -y moviepy
+pip check        # 应无输出
+```
+
+### 6.9 全节点冒烟
 
 ```bash
 cd "$NEW_DIR"
-python main.py --cpu --enable-manager --listen 127.0.0.1 --port 8001
+python main.py --enable-manager --listen 127.0.0.1 --port 8001 2>&1 | tee /tmp/comfyui2-run.log
 ```
 
 目标节点全部 import 成功、日志无 `IMPORT FAILED`。
 
-**实测（2026-09-25）：** `Starting server` / `To see the GUI` 正常，`grep IMPORT FAILED` 无输出（全部节点导入成功）。
+**实测（2026-09-25）：** 78 个节点（5 个禁用），`Starting server` / `To see the GUI` 正常，`grep IMPORT FAILED` 无输出；服务在 RTX 3090 上启动。
 `curl /system_stats` 返回 `401` 来自 `ComfyUI-Login`（已配 `login/PASSWORD`，未登录属正常），非服务故障。
 
 ## 7. GPU 验证
@@ -393,7 +468,7 @@ sudo systemctl start comfyui
 | SageAttention | ✅ | import 成功，torch 未被改动 |
 | 核心冒烟 | ✅ | `/system_stats`、`/object_info` 正常 |
 | Manager | ✅ | 能启动 |
-| 节点迁移 | ✅ | 目标节点全部 import 成功；nunchaku 已禁用（Login 需配密码） |
+| 节点迁移 | ✅ | 主清单 78 个节点；5 个禁用；零 `IMPORT FAILED`；原生「工作流」侧栏可见 |
 | GPU | 🔄 | 3090 驱动/torch/SageAttention 通过；真实工作流待跑 |
 | 切换 | ⬜ | systemd 正常，8000 端口，`git describe` = v0.37.0 |
 
@@ -413,3 +488,7 @@ sudo systemctl start comfyui
 12. 本地 `curl` 会走代理导致 502，用 `--noproxy '*'`。
 13. 新环境装完把 `pip freeze` 存入备份目录。
 14. `ComfyUI-Login` 兼容但需在 `ComfyUI/login/PASSWORD` 配置密码，否则所有接口返回 `401`；CPU 冒烟可临时改名 `.disabled`，切换前再决定配密码或保持禁用。
+15. 节点主清单与脚本已入库：`custom_nodes.list.full`、`scripts/install_custom_nodes2.sh`、`scripts/install_deps_missing.sh`；服务器上把清单放到 `/home/linux/custom_nodes.list.full` 再执行脚本。
+16. 工作流接入原生侧栏**必须用相对软链**（见 6.7），否则切换 `mv ComfyUI2 ComfyUI` 后失效。
+17. `pillow` 需 `>=12.1.0`（`rembg`/`transparent-background` 要求）；无用的 `moviepy` 要卸载，否则 `pip check` 冲突（见 6.8）。
+18. `ComfyUI-Impact-Pack` 依赖 `ComfyUI-SAM2` 自带的 `sam2` 包，后者需 `hydra-core`；**禁用 SAM2 会连带 Impact-Pack 失效**，二者要一起保留。
