@@ -278,6 +278,7 @@ done
 | 组件 | 原因 | 处理 |
 |---|---|---|
 | `ComfyUI-nunchaku` | 需 nunchaku wheel（最高 torch 2.12），本环境 torch 2.14 | 已禁用 |
+| `comfyui-mixlab-nodes` | 非必需；全局 patch aiohttp，借 Manager 联网时刷 `Use Proxy` 日志 | 已禁用 |
 | `xformers` | 不在官方 baseline，且会拉低 torch | 不安装 |
 | `segment_anything` | 可安装，非不兼容 | 已装 `segment-anything==1.0` |
 
@@ -286,7 +287,10 @@ done
 ```bash
 cd "$NEW_DIR/custom_nodes"
 mv ComfyUI-nunchaku ComfyUI-nunchaku.disabled
+mv comfyui-mixlab-nodes comfyui-mixlab-nodes.disabled
 ```
+
+> 补充：日志里成片 `Use Proxy: http://...` 来自 `comfyui-mixlab-nodes/__init__.py:446`（它 patch 了 `aiohttp.ClientSession._request`，每请求打一行）；触发源是 ComfyUI-Manager 启动时一次性全量拉取 `api.comfy.org/nodes`（`network_mode=public`，30 条/页，约 180+ 页）。属一次性任务，缓存写入 `user/__manager/cache/` 后不再刷；禁用 mixlab 即不再打印。
 
 ### 6.6 全节点冒烟
 
@@ -298,11 +302,11 @@ python main.py --cpu --enable-manager --listen 127.0.0.1 --port 8001
 目标节点全部 import 成功、日志无 `IMPORT FAILED`。
 
 **实测（2026-09-25）：** `Starting server` / `To see the GUI` 正常，`grep IMPORT FAILED` 无输出（全部节点导入成功）。
-`curl /system_stats` 返回 `401`，来自 `ComfyUI-Login`（未设密码），非服务故障。
+`curl /system_stats` 返回 `401` 来自 `ComfyUI-Login`（已配 `login/PASSWORD`，未登录属正常），非服务故障。
 
 ## 7. GPU 验证
 
-> 状态：⬜ 待挂卡。
+> 状态：🔄 驱动/torch/SageAttention 已验证；真实工作流待跑。
 
 ```bash
 nvidia-smi
@@ -314,6 +318,14 @@ python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.cuda
 若保留 Secure Boot，580 DKMS 需 MOK 签名后驱动才会加载。
 逐卡：`CUDA_VISIBLE_DEVICES=<n> python main.py ...`
 跑通基础文生图 + 白名单工作流，并确认 SageAttention 生效后才切换。
+
+**实测（2026-09-25）：**
+- GPU：`NVIDIA GeForce RTX 3090`，驱动 `580.173.02`，24576 MiB，compute cap `8.6`。
+- 服务日志：`Device: cuda:0 NVIDIA GeForce RTX 3090 : cudaMallocAsync`、`Using async weight offloading with 2 streams`、`Using pytorch attention`，`Total VRAM 24124 MB`。
+- 独立进程：`torch 2.14.0+cu130`、`cuda 13.0`、`available True`；fp16 matmul OK。
+- SageAttention：导入 OK，`sageattn(q,q,q)` 在 3090 上实算 OK（fp16）。
+
+> 切换前还需：模型以 `extra_model_paths.yaml` 指向 `/public/comfyui/shared/models`（或灌软链），并跑通真实工作流。
 
 ## 8. 切换
 
@@ -366,7 +378,7 @@ sudo systemctl start comfyui
 | 核心冒烟 | ✅ | `/system_stats`、`/object_info` 正常 |
 | Manager | ✅ | 能启动 |
 | 节点迁移 | ✅ | 目标节点全部 import 成功；nunchaku 已禁用（Login 需配密码） |
-| GPU | ⬜ | `cuda.is_available()==True`，逐卡与工作流通过 |
+| GPU | 🔄 | 3090 驱动/torch/SageAttention 通过；真实工作流待跑 |
 | 切换 | ⬜ | systemd 正常，8000 端口，`git describe` = v0.37.0 |
 
 ## 11. 注意事项
