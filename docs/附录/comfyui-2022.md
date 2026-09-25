@@ -66,7 +66,7 @@
 | ComfyUI 版本 | v0.33.1 | 生产 v0.37.0（Py3.13/torch2.14）；备份 v0.33.1 |
 | 共享盘路径 | `/public` | `/public/comfyui/shared` |
 | 共享挂载 | models + custom_nodes + cache_models(→~/.cache)；**workflows 未挂载** | models + workflows（cache_models、custom_nodes 按设计不挂，见 §7.2） |
-| 自定义节点 | 6 个 | 77 个（5 禁用 / 72 生效） |
+| 自定义节点 | 6 个 | 77 个（10 禁用 / 67 生效） |
 | 监听 | `0.0.0.0:8001` | `0.0.0.0:8000`（脚本）；测试期手动 8001 |
 | 代理注入 | 是（supervisor env） | 否（systemd 未注入） |
 | Manager UI | 带 `--enable-manager-legacy-ui` | 未带 |
