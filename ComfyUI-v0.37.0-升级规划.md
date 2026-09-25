@@ -16,6 +16,7 @@
 | 磁盘 | `/` 剩余 151 GB；模型位于 `/public/comfyui/shared`（virtiofs，不复制） |
 | GPU | 暂无；后续 vfio passthrough 接入 3080 / 3090 / 4080 / 4090 |
 | 现有生产 | conda `comfyui` + `/home/linux/ComfyUI`（v0.33.1，torch 2.13.0+cu130） |
+| 目标新环境 | conda `comfyui2` + `/home/linux/ComfyUI2`（v0.37.0，实测 torch 2.14.0+cu130） |
 
 结论：**Phase 0 / A / B 现在即可执行**；Phase C 起需挂卡并重启。
 
@@ -84,6 +85,9 @@ python -m pip install torch torchvision torchaudio \
   --extra-index-url https://download.pytorch.org/whl/cu130
 ```
 
+> 该命令**不锁版本**，会安装当前 cu130 最新版（实测为 `torch 2.14.0+cu130`）。
+> 任何预编译 CUDA 扩展必须与本环境的 torch 版本严格一致（见 B6）。
+
 ### A3. 校验 PyTorch（Gate A）
 
 ```bash
@@ -97,8 +101,8 @@ print("available  ", torch.cuda.is_available())
 PY
 ```
 
-- 期望：`torch 2.13.0+cu130`、`cuda 13.0`、`available False`（当前无卡，正常）。
-- **Gate A：`torch.__version__` 必须带 `+cu130`，否则到此为止。**
+- 期望（截至本次实测）：`torch 2.14.0+cu130`、`torchvision 0.29.0+cu130`、`torchaudio 2.11.0+cu130`、`cuda 13.0`、`available False`（当前无卡，正常）。
+- **Gate A：`torch.__version__` 必须带 `+cu130`，否则到此为止。把实际版本记录下来，后续预编译扩展按此版本编译。**
 
 ### A4. 取 v0.37.0 源码
 
@@ -159,7 +163,7 @@ python main.py --cpu --disable-all-custom-nodes --enable-manager --listen 127.0.
 ### B1. 复制节点代码（先不装依赖）
 
 ```bash
-rsync -a --exclude='__pycache__/' --exclude='.git/' \
+rsync -a --exclude='__pycache__/' \
   "$OLD_DIR/custom_nodes/" "$NEW_DIR/custom_nodes/"
 ```
 
@@ -171,7 +175,7 @@ rsync -a "$OLD_DIR/user/default/" "$NEW_DIR/user/default/"
 for f in config.ini channels.list; do
   [ -f "$OLD_DIR/user/__manager/$f" ] && cp "$OLD_DIR/user/__manager/$f" "$NEW_DIR/user/__manager/$f"
 done
-for d in my_workflows styles input; do
+for d in my_workflows styles input login; do
   [ -d "$OLD_DIR/$d" ] && rsync -a "$OLD_DIR/$d/" "$NEW_DIR/$d/"
 done
 ```
@@ -205,24 +209,30 @@ python -c "import torch; print(torch.__version__)"     # 一旦不再是 +cu130�
 
 | 组件 | 原因 | 处理 |
 |---|---|---|
-| `ComfyUI-nunchaku` / nunchaku | 官方 wheel 最高支持 torch 2.12，本环境为 torch 2.13.0+cu130 | 放弃 |
+| `ComfyUI-nunchaku` / nunchaku | 官方 wheel 最高支持 torch 2.12，本环境为 torch 2.14.0+cu130 | 放弃 |
 | `xformers` | 不在官方 baseline，且会拉低 torch 版本 | 不安装 |
 | 其它 | 装不上或需降 torch | 逐条记录 |
 
 建议在仓库维护 `INCOMPATIBLE.md`，作为后续升级参考。
 
-### B6. SageAttention（保留，与 baseline 一致）
+### B6. SageAttention（暂缓，需按本环境 torch 版本重编）
+
+已发布的 wheel 是按 `torch 2.13.0+cu130` 编译的，与本环境 `torch 2.14.0+cu130` **不匹配，不要安装**。
+待按 2.14.0 重新编译后，用同样方式安装（替换下面的 release tag / 文件名）：
 
 ```bash
 cd /tmp
-curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/sage-2.2.0-torch-2.13.0-cu130-py313-multism-sm80-sm86-sm89/sageattention-2.2.0-cp313-cp313-linux_x86_64.whl' -o sageattention.whl
-curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/sage-2.2.0-torch-2.13.0-cu130-py313-multism-sm80-sm86-sm89/SHA256SUMS' -o SHA256SUMS
+curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/<重编后的-tag>/sageattention-2.2.0-cp313-cp313-linux_x86_64.whl' -o sageattention.whl
+curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/<重编后的-tag>/SHA256SUMS' -o SHA256SUMS
 sha256sum -c SHA256SUMS
 
 conda activate "$NEW_ENV"
 python -m pip install --no-deps ./sageattention.whl
 python -c "import sageattention, torch; print(sageattention.__file__, torch.__version__)"
 ```
+
+> 校验：`torch.__version__` 必须与 wheel 的构建版本一致（当前即 `2.14.0+cu130`）。
+> 在 SageAttention 重编完成前，Phase C/E 中涉及 SageAttention 的验证项跳过。
 
 ---
 
@@ -293,7 +303,7 @@ sudo systemctl start comfyui
 | B | 现在 | `--cpu --disable-all-custom-nodes` 能启，`/system_stats`、`/object_info` 正常 |
 | C | 现在 | Manager 能启 |
 | D | 挂卡后 | `nvidia-smi` 正常，`cuda.is_available()==True`，逐卡通过 |
-| E | 挂卡后 | 基础 + 白名单工作流 + SageAttention 跑通 |
+| E | 挂卡后 | 基础 + 白名单工作流跑通（SageAttention 待重编后补验） |
 | F | 切换后 | systemd 正常，8000 端口服务，`git describe` = v0.37.0 |
 
 ---
@@ -303,3 +313,20 @@ sudo systemctl start comfyui
 - 切换全程旧目录**只改名、不删除**；新环境稳定运行一周后，再删除 `ComfyUI-v0.33.1-*` 与旧 env。
 - 需要在新环境通过 ComfyUI 读模型时（切换前测试），可在 `$NEW_DIR` 放 `extra_model_paths.yaml` 指向 `/public/comfyui/shared/models`，不改动任何模型文件。
 - 本 runbook 以官方 baseline 为准；不兼容项通过 PR 持续更新。
+
+---
+
+## 9. 注意事项（易踩坑）
+
+1. **官方安装不锁版本**：新环境实测为 `torch 2.14.0+cu130`。任何预编译 CUDA 扩展（SageAttention、nunchaku、flash-attn 等）必须用**同一 torch 版本**编译，否则 import 报错或崩溃；升级 torch 后需同步重编。
+2. **节点依赖会互相打架**：节点 `requirements.txt` 常带 `numpy<2`、`torch==旧版`、`xformers`、旧 `transformers` 等约束。每装完一批都要复查 `python -c "import torch; print(torch.__version__)"` 仍为 `+cu130` 并跑 `pip check`；一旦 torch 被降级，回退该批并放弃该节点。
+3. **`transformers` 版本**：旧环境锁 `4.53.3`，官方只要求 `>=4.50.3`。Joy_caption、SUPIR 等节点对版本敏感，装最新可能报错，按需单独 pin。
+4. **未接卡前必须带 `--cpu`**：无 GPU 直接启动会 `RuntimeError: No CUDA GPUs are available`（现有生产服务正是因此失败）。Phase A/B 全程 `--cpu`。
+5. **模型不迁移**：本阶段不复制/软链模型；切换后由 systemd 的 `ExecStartPre` 自动灌软链。切换前如需读模型，用 `extra_model_paths.yaml` 指向 `/public/comfyui/shared/models`。
+6. **`login/` 目录要迁移**：否则 `ComfyUI-Login` 节点行为与生产不一致（已加入 B2）。
+7. **`custom_nodes` 不要排除 `.git`**：否则 ComfyUI-Manager 无法更新这些节点（已修正 B1）。
+8. **工作流 JSON 兼容性**：v0.33.1 → v0.37.0 节点 schema 可能有变，必须用真实生产工作流回归，不能只看能否启动。
+9. **systemd 细节**：`comfyui.service` 以 root 运行、`Restart=on-failure`。新版崩溃会被反复拉起，先 `sudo systemctl stop comfyui` 再排查；`ExecStartPre` 的软链脚本始终写 `/home/linux/ComfyUI/models`（切换后即新目录）。
+10. **回滚前提**：旧目录只改名不删除、旧 env `comfyui` 不动，否则无法回滚。
+11. **挂卡时**：确认 Secure Boot / MOK 与 580 DKMS 签名；vfio 直通需绑定 `vfio-pci` 并注意 IOMMU 分组；多卡不同显存混插时逐卡 `CUDA_VISIBLE_DEVICES` 验证；30 系 = sm_86、40 系 = sm_89。
+12. **留档**：新环境装完把 `pip freeze` 存入备份目录，便于复现与回滚。
