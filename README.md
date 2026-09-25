@@ -6,6 +6,21 @@ Ubuntu 服务器上 ComfyUI 升级（v0.33.1 → v0.37.0）的文档与脚本。
 > 当前生产 = `/home/linux/ComfyUI`（v0.37.0）+ env **`comfyui`**（由 `comfyui2` 改名）；**旧目录/旧 env/回滚点已删除，本机不再具备秒级回滚**。
 > 若需重建（如重置回基础镜像），按 [04-升级手册](docs/04-升级手册.md) 从零执行。
 
+## 重置回基础镜像后（首次开机）
+
+重置系统后**先做宿主机系统更新**，再开始升级：
+
+```bash
+sudo apt update -y
+sudo apt upgrade -y
+# 完成后
+sudo apt autoremove -y
+sudo reboot
+```
+
+> `apt upgrade` 遇内核/grub/配置文件冲突仍可能弹交互，`-y` 不能完全免；需全自动可加 `DEBIAN_FRONTEND=noninteractive`。
+> 重启后重新登录，按 [04-升级手册](docs/04-升级手册.md) 从零执行。
+
 ## 文档地图
 
 ```text
