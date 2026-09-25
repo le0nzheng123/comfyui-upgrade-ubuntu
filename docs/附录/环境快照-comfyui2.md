@@ -49,6 +49,27 @@ docs/assets/
 
 > 快照抓取时 `moviepy==2.2.1` 仍在（即手册 6.8 当时未执行）；执行 6.8 后环境不再含 moviepy，`pip check` 干净。freeze 文件保留原始抓取内容用于审计。
 
+### 4.1 按 freeze 复现的实测流程（应急/审计；正式重建仍用第 1 层）
+
+实录里实际走通、并暴露上述问题的步骤：
+
+```bash
+# 1) 排除 moviepy（与 pillow 冲突、无活跃节点依赖）
+awk '$0 !~ /^moviepy==/' comfyui2-pip-freeze.txt > comfyui2-pip-freeze-clean.txt
+
+# 2) 按固定版本快装：--no-deps 避免对 362 个包的全量回溯（传递依赖已在 freeze 内）
+python -m pip install --no-cache-dir --prefer-binary --no-deps \
+  -r comfyui2-pip-freeze-clean.txt \
+  --extra-index-url https://download.pytorch.org/whl/cu130
+
+# 3) pip check 校验完整性：实测发现漏列 zipp
+python -m pip install zipp
+python -m pip uninstall -y moviepy
+python -m pip check          # 预期：No broken requirements found.
+```
+
+实测复核版本：`torch 2.14.0+cu130`、`numpy 2.5.3`、`torchvision 0.29.0+cu130`、`pillow 12.3.0`。
+
 ## 5. 节点提交
 
 `comfyui2-custom-nodes-commits.csv` 格式 `名称,tag,commit`，**含 `.disabled` 目录**。
