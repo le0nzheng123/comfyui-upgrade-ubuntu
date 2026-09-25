@@ -46,6 +46,8 @@ export NEW_ENV=comfyui2
 export PROXY=http://proxy.mornai.cn:7890
 export http_proxy=$PROXY
 export https_proxy=$PROXY
+export no_proxy=127.0.0.1,localhost
+export NO_PROXY=$no_proxy
 export PIP_INDEX_URL=https://pypi.org/simple
 source /home/linux/anaconda3/etc/profile.d/conda.sh
 ```
@@ -188,8 +190,8 @@ python main.py --cpu --disable-all-custom-nodes --listen 127.0.0.1 --port 8001
 终端 2：
 
 ```bash
-curl -fsS http://127.0.0.1:8001/system_stats
-curl -fsS http://127.0.0.1:8001/object_info >/dev/null && echo OBJECT_INFO_OK
+curl -fsS --noproxy '*' http://127.0.0.1:8001/system_stats
+curl -fsS --noproxy '*' http://127.0.0.1:8001/object_info >/dev/null && echo OBJECT_INFO_OK
 ```
 
 通过后终端 1 `Ctrl+C`。**Gate C：两条 curl 都正常。**
@@ -202,7 +204,7 @@ python -m pip install -r manager_requirements.txt
 python main.py --cpu --disable-all-custom-nodes --enable-manager --listen 127.0.0.1 --port 8001
 ```
 
-终端 2 同样 `curl` 校验，通过后 `Ctrl+C`。
+终端 2 用同样的 `--noproxy '*'` 方式 `curl` 校验，通过后 `Ctrl+C`。
 
 > Phase C 结束。此时基础环境已可用，**仍不要**碰 `$OLD_DIR`、**不要**动 systemd。
 
@@ -313,7 +315,7 @@ sudo systemctl status comfyui --no-pager
 验证：
 
 ```bash
-curl -fsS http://127.0.0.1:8000/system_stats
+curl -fsS --noproxy '*' http://127.0.0.1:8000/system_stats
 git -C /home/linux/ComfyUI describe --tags --always      # 期望 v0.37.0
 ```
 
@@ -367,3 +369,4 @@ sudo systemctl start comfyui
 10. **回滚前提**：旧目录只改名不删除、旧 env `comfyui` 不动，否则无法回滚。
 11. **挂卡时**：确认 Secure Boot / MOK 与 580 DKMS 签名；vfio 直通需绑定 `vfio-pci` 并注意 IOMMU 分组；多卡不同显存混插时逐卡 `CUDA_VISIBLE_DEVICES` 验证。
 12. **留档**：新环境装完把 `pip freeze` 存入备份目录，便于复现与回滚。
+13. **本地 curl 会走代理**：§0 的 `http_proxy` 同样作用于 `curl`，访问 `127.0.0.1` 会被发到代理并返回 502。已设 `no_proxy=127.0.0.1,localhost`，本地健康检查建议再加 `--noproxy '*'`。
