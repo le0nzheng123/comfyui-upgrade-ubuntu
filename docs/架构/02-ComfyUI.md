@@ -1,13 +1,13 @@
 # ComfyUI 应用架构
 
-> 应用目录：`/home/linux/ComfyUI`（生产 `v0.33.1`）｜`/home/linux/ComfyUI2`（新 `v0.37.0`）
-> 运行环境：`anaconda3/envs/comfyui`（生产）｜`anaconda3/envs/comfyui2`（新）
+> 应用目录：`/home/linux/ComfyUI`（当前生产 `v0.37.0`）｜旧版本备份 `/home/linux/ComfyUI-v0.33.1-<ts>`
+> 运行环境：`anaconda3/envs/comfyui2`（当前生产）｜`anaconda3/envs/comfyui`（旧，回滚用）
 > 整理时间：2026-09-25
 
 ## 0. 总架构树
 
 ```text
-/home/linux/ComfyUI{2}/
+/home/linux/ComfyUI/                             # 当前生产 v0.37.0（切换前为 ComfyUI2）
 ├── main.py                                      # 参数解析与启动主流程
 │   ├── 初始化日志、路径、配置
 │   ├── 初始化 ComfyUI Manager
@@ -38,7 +38,7 @@
 │   ├── ComfyUI-Inspyrenet-Rembg / comfyui-tensorops / facerestore_cf
 │   ├── comfyui-workspace-manager / ComfyUI-Login / Crystools
 │   ├── rgthree-comfy / ComfyUI-Frame-Interpolation / comfyui-art-venture
-│   └── …（生产 32 个；新环境 77 个，其中 5 个 .disabled）
+│   └── …（生产 77 个，其中 5 个 .disabled）
 │
 ├── models/                                      # 模型目录（新环境为共享盘软链）
 │   ├── checkpoints / diffusion_models / unet / vae
@@ -116,16 +116,16 @@ server.py / PromptServer :8000
     └── .disabled → 被跳过（ComfyUI 0.37 nodes.py 识别后缀）
 ```
 
-节点数（2026-09-25）：
+节点数（切换后）：
 
-| 环境 | 版本 | 节点目录 | 禁用 | 生效 |
+| 目录 | 版本 | 节点目录 | 禁用 | 生效 |
 |---|---|---|---|---|
-| `ComfyUI`（生产） | v0.33.1 | 32 | 0 | 32 |
-| `ComfyUI2`（新） | v0.37.0 | 77 | 5 | 72 |
+| `/home/linux/ComfyUI`（当前生产） | v0.37.0 | 77 | 5 | 72 |
+| `/home/linux/ComfyUI-v0.33.1-<ts>`（备份） | v0.33.1 | 32 | 0 | 32 |
 
 > 计数口径：`custom_nodes/` 下的一级子目录，**排除 `__pycache__`**；`.disabled` 计入「节点目录」但单列禁用数。
 
-新环境禁用清单：`ComfyUI-nunchaku`、`comfyui-mixlab-nodes`、`AIGODLIKE-COMFYUI-TRANSLATION`、`ComfyUI-Bringing-Old-Photos-Back-to-Life`、`ComfyUI-N-Nodes`。
+生产禁用清单：`ComfyUI-nunchaku`、`comfyui-mixlab-nodes`、`AIGODLIKE-COMFYUI-TRANSLATION`、`ComfyUI-Bringing-Old-Photos-Back-to-Life`、`ComfyUI-N-Nodes`。
 
 ## 4. ComfyUI Manager
 
@@ -149,7 +149,7 @@ main.py
     └── --cpu       → CPUState.CPU，模型/采样/VAE 走 CPU
 ```
 
-当前服务器有 RTX 3090，两个环境 `torch.cuda.is_available()` 均为 `True`，无需 `--cpu`。
+当前服务器有 RTX 3090，生产环境 `comfyui2` 的 `torch.cuda.is_available()` 为 `True`，无需 `--cpu`。
 `--cpu-vae` 只影响 VAE，不能代替 `--cpu`。
 
 ## 6. SageAttention 在推理链中的位置
@@ -166,7 +166,9 @@ ComfyUI 节点 / 模型推理
 ```
 
 > ComfyUI v0.37.0 **原生支持** `--use-sage-attention`（定义在 `comfy/cli_args.py`，开关见 `model_management.sage_attention_enabled()`）。
-> 但启动脚本目前**未带**该参数，所以服务日志仍是 `Using pytorch attention`——**装了 ≠ 启用**。
+> 但**装了 ≠ 启用**：不加参数即走 PyTorch attention。当前生产**未启用**（启动脚本无该参数）。
+> 启用后仍受模型 attention `head_dim` 限制：kernel 未覆盖时该次推理报错并自动回退，例如 `Unsupported head_dim: 160, using pytorch attention instead.`
+> 因此优化项应与基础升级分开验收（见[升级手册](../手册/升级-v0.37.0.md) §7.2）：先用默认 attention 切换，再对白名单模型验证。
 > 主要面向 Ampere / Ada / Hopper；本机 3090（sm_86）独立进程已验证 `sageattn()` 实算可用。
 
 ## 7. 数据与路径
@@ -178,7 +180,7 @@ ComfyUI 节点 / 模型推理
 | `comfy/` | 核心推理、设备与显存管理 |
 | `comfy_extras/` `comfy_api_nodes/` | 官方内置 / API 节点 |
 | `custom_nodes/` | 外部节点（`.disabled` 不加载） |
-| `models/` | Checkpoint、VAE、LoRA 等（新环境指向共享盘） |
+| `models/` | Checkpoint、VAE、LoRA 等（当前生产指向共享盘） |
 | `input/` `output/` `temp/` | 输入、结果、临时文件 |
 | `user/` | 用户配置、工作流、数据库 |
 | `user/default/workflows/` | 原生「工作流」侧栏入口 |
