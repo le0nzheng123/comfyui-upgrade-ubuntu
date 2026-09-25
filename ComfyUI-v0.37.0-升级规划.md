@@ -143,13 +143,18 @@ python -c "import torch; print(torch.__version__, torch.version.cuda)"   # 必�
 
 ## 3. Phase B — 安装 SageAttention（Gate B）
 
-已发布的对齐版本：`sage-2.2.0-torch-2.14.0-cu130-py313-multism-sm80-sm86-sm89`（SM 80/86/89 覆盖 30/40 系）。
+已发布的对齐版本 `sage-2.2.0-torch-2.14.0-cu130-py313-multism-sm80-sm86-sm89`（SM 80/86/89 覆盖 30/40 系）。
+
+- 构建提交：`eb615cf6cf4d221338033340ee2de1c37fbdba4a`
+- wheel SHA256：`4abb5690eebc91d7bc3cf8efafd9184b26abb0965f9ded838624b7ef67e026c3`
+
+> release 可能被重建，务必用**固定摘要**校验，不要只依赖 release 自带的 `SHA256SUMS`；如 release 重建，需同步更新本节摘要。
 
 ```bash
 cd /tmp
 curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/sage-2.2.0-torch-2.14.0-cu130-py313-multism-sm80-sm86-sm89/sageattention-2.2.0-cp313-cp313-linux_x86_64.whl' -o sageattention.whl
-curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/sage-2.2.0-torch-2.14.0-cu130-py313-multism-sm80-sm86-sm89/SHA256SUMS' -o SHA256SUMS
-sha256sum -c SHA256SUMS
+
+echo "4abb5690eebc91d7bc3cf8efafd9184b26abb0965f9ded838624b7ef67e026c3  sageattention.whl" | sha256sum -c -
 
 conda activate "$NEW_ENV"
 python -c "import torch; print(torch.__version__)"       # 必须 2.14.0+cu130
