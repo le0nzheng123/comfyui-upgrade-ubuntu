@@ -51,6 +51,10 @@ pin_commit() {  # $1=节点名  $2=实际目录（可能是 name 或 name.disabl
     echo "  !! COMMITS_CSV 中找不到 $name，无法精确复现"
     return 1
   fi
+  if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "  !! commit 不是完整 40 位 SHA（$commit）；git fetch 不接受短 SHA，请用 git rev-parse HEAD 重新生成 CSV"
+    return 1
+  fi
   if git -C "$path" fetch --depth 1 origin "$commit" >/dev/null 2>&1 && \
      git -C "$path" checkout -q "$commit" >/dev/null 2>&1; then
     echo "  pin -> $commit"
