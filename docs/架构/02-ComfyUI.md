@@ -152,7 +152,7 @@ main.py
 
 ## 6. SageAttention 在推理链中的位置
 
-SageAttention 是注意力后端，不是模型目录、也不是普通自定义节点（安装位置见《Ubuntu 系统架构》）。
+SageAttention 是注意力后端，不是模型目录、也不是普通自定义节点（安装位置见 [01-系统](01-系统.md)）。
 
 ```text
 ComfyUI 节点 / 模型推理
