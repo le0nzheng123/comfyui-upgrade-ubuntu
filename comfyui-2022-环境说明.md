@@ -39,10 +39,18 @@
   6. `python3 main.py --enable-manager --enable-manager-legacy-ui --listen 0.0.0.0 --port 8001`
 - 其他受管服务：`jupyterlab`（:8000）、`fail2ban`、`meshagent`、`rsyslog`、`sshd`
 
+> 注意：启动链路**只处理 模型/节点/缓存 三类软链，没有工作流供给步骤**（无 `create_workflow_symlinks.sh`）。
+
 ## 4. 共享盘
 
 `/public` 下：`models`、`custom_nodes`、`cache_models`、`workflows`、`fluxgym`。
-均以「文件级软链」方式挂进 `/root/ComfyUI` 及 `/root/.cache`，不复制实体。
+
+- `models` / `custom_nodes` / `cache_models` 以「文件级软链」挂进 `/root/ComfyUI` 与 `/root/.cache`，不复制实体。
+- **`workflows` 未被挂载**：`/public/workflows/supir高清放大-在线生图_V1.0-SUPIR.json` 在本机处于**孤立状态**——启动链路无工作流软链脚本，`/root/ComfyUI/my_workflows` 不存在，`/root/ComfyUI/user/default/workflows` 为空。
+- `fluxgym` 未接入本实例。
+
+> 对照：`ubuntu-37611` 有 `create_workflow_symlinks.sh`，把 `/public/comfyui/shared/workflows` 挂到 `ComfyUI/my_workflows`（含 advanced/flux/flux2/qwen 及该 SUPIR 软链）。
+> 说明：「工作流→模板」里的官方预装模板由 pip 包/前端提供（`comfyui_workflow_templates` 及 `comfyui-workflow-templates-*`），与启动链路无关；本机 `comfyui_workflow_templates` 包几乎没有内容（0 个 json）。
 
 ## 5. 自定义节点（6 个）
 
@@ -57,7 +65,7 @@
 | 运行环境 | base conda，Python 3.12，torch 2.12.1 | 旧 env `comfyui`（v0.33.1）+ 新 env `comfyui2`（待切换） |
 | ComfyUI 版本 | v0.33.1 | 旧 v0.33.1；新 v0.37.0（Py3.13/torch2.14） |
 | 共享盘路径 | `/public` | `/public/comfyui/shared` |
-| 共享挂载 | models + custom_nodes + cache_models(→~/.cache) | models + workflows（缺 cache_models、custom_nodes） |
+| 共享挂载 | models + custom_nodes + cache_models(→~/.cache)；**workflows 未挂载** | models + workflows（缺 cache_models、custom_nodes） |
 | 自定义节点 | 6 个 | 35 个 |
 | 监听 | `0.0.0.0:8001` | `0.0.0.0:8000`（脚本）；测试期手动 8001 |
 | 代理注入 | 是（supervisor env） | 否（systemd 未注入） |
@@ -65,7 +73,15 @@
 
 > 两台是**独立环境**，仅公用同一个公网 IP（NAT 后不同端口）。
 
-## 7. ubuntu-37611 侧可改进项（对照后得出，供后续治理）
+## 7. 缺口与治理项
+
+### 7.1 comfyui-2022（本机）
+
+| # | 问题 | 影响 | 可否修改 |
+|---|---|---|---|
+| 1 | 启动链路缺工作流软链：`/public/workflows` 未挂载，`my_workflows` 不存在 | 共享工作流（SUPIR）在本机不可见/不可用 | ✅ 可加 `create_workflow_symlinks.sh` 并接进 `comfyui.sh`（**本文档阶段不执行**） |
+
+### 7.2 ubuntu-37611（对照后得出，供后续治理）
 
 | # | 问题 | 影响 | 可否修改 |
 |---|---|---|---|
