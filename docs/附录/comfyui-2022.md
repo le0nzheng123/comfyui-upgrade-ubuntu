@@ -66,7 +66,7 @@
 | ComfyUI 版本 | v0.33.1 | 旧 v0.33.1；新 v0.37.0（Py3.13/torch2.14） |
 | 共享盘路径 | `/public` | `/public/comfyui/shared` |
 | 共享挂载 | models + custom_nodes + cache_models(→~/.cache)；**workflows 未挂载** | models + workflows（cache_models、custom_nodes 按设计不挂，见 §7.2） |
-| 自定义节点 | 6 个 | 35 个 |
+| 自定义节点 | 6 个 | 32 个 |
 | 监听 | `0.0.0.0:8001` | `0.0.0.0:8000`（脚本）；测试期手动 8001 |
 | 代理注入 | 是（supervisor env） | 否（systemd 未注入） |
 | Manager UI | 带 `--enable-manager-legacy-ui` | 未带 |
@@ -89,7 +89,7 @@
 | 2 | 服务日志无轮转：`StandardOutput=null` + 重定向 `/home/linux/comfyui.log`，`logrotate.d` 只配了 `symlinks.log` | 日志无限增长，journald 无记录 | ✅ 加 logrotate 或改走 journald |
 | 3 | `Restart=on-failure` | 正常退出不自动拉起 | ✅ 改 `Restart=always` |
 | 4 | 缺 `cache_models/huggingface` 共享软链（源已存在：`/public/comfyui/shared/cache_models/huggingface`） | 跨机不共享 HF 缓存（当前影响小） | ⚠️ 只链 `huggingface` 子目录，勿整体链 `.cache`；且需先统一运行用户（服务 `User=root` → `/root/.cache`，本机现有缓存在 `/home/linux/.cache`），否则链错位置 |
-| 5 | 缺 `custom_nodes` 共享软链（源只有 3 个节点：controlnet_aux / Frame-Interpolation / WD14-Tagger） | 无（本机自管 33/78 节点） | ➖ 设计差异，不挂；挂了会用共享盘 3 个覆盖本机节点 |
+| 5 | 缺 `custom_nodes` 共享软链（源只有 3 个节点：controlnet_aux / Frame-Interpolation / WD14-Tagger） | 无（本机自管 32 个生产节点） | ➖ 设计差异，不挂；挂了会用共享盘 3 个覆盖本机节点 |
 | 6 | 未带 `--enable-manager-legacy-ui` | 仅 UI 差异 | ⚪ 视偏好 |
 | 7 | `ExecStartPre` 每次全量 `find` 并逐条写日志 | 启动略慢 | ⚪ 可选优化 |
 | 8 | 端口 8000 / 路径 `/public/comfyui/shared` | 基础设施差异 | ➖ 不改 |

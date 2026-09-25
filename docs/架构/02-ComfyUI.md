@@ -38,7 +38,7 @@
 │   ├── ComfyUI-Inspyrenet-Rembg / comfyui-tensorops / facerestore_cf
 │   ├── comfyui-workspace-manager / ComfyUI-Login / Crystools
 │   ├── rgthree-comfy / ComfyUI-Frame-Interpolation / comfyui-art-venture
-│   └── …（生产 33 个；新环境 78 个，其中 5 个 .disabled）
+│   └── …（生产 32 个；新环境 77 个，其中 5 个 .disabled）
 │
 ├── models/                                      # 模型目录（新环境为共享盘软链）
 │   ├── checkpoints / diffusion_models / unet / vae
@@ -120,8 +120,10 @@ server.py / PromptServer :8000
 
 | 环境 | 版本 | 节点目录 | 禁用 | 生效 |
 |---|---|---|---|---|
-| `ComfyUI`（生产） | v0.33.1 | 33 | 0 | 33 |
-| `ComfyUI2`（新） | v0.37.0 | 78 | 5 | 73 |
+| `ComfyUI`（生产） | v0.33.1 | 32 | 0 | 32 |
+| `ComfyUI2`（新） | v0.37.0 | 77 | 5 | 72 |
+
+> 计数口径：`custom_nodes/` 下的一级子目录，**排除 `__pycache__`**；`.disabled` 计入「节点目录」但单列禁用数。
 
 新环境禁用清单：`ComfyUI-nunchaku`、`comfyui-mixlab-nodes`、`AIGODLIKE-COMFYUI-TRANSLATION`、`ComfyUI-Bringing-Old-Photos-Back-to-Life`、`ComfyUI-N-Nodes`。
 
@@ -156,14 +158,16 @@ SageAttention 是注意力后端，不是模型目录、也不是普通自定义
 
 ```text
 ComfyUI 节点 / 模型推理
-└── PyTorch attention
-    ├── 默认 PyTorch SDPA
-    ├── 其他注意力后端
-    └── SageAttention 2.2.0
+└── comfy.ldm.modules.attention
+    ├── 默认 PyTorch SDPA（当前生效）
+    ├── xformers（未装）
+    └── SageAttention 2.2.0（已安装，需 --use-sage-attention 启用）
         └── sageattn(...)
 ```
 
-主要面向 Ampere / Ada / Hopper；本机 3090（sm_86）已验证 `sageattn()` 实算可用。
+> ComfyUI v0.37.0 **原生支持** `--use-sage-attention`（定义在 `comfy/cli_args.py`，开关见 `model_management.sage_attention_enabled()`）。
+> 但启动脚本目前**未带**该参数，所以服务日志仍是 `Using pytorch attention`——**装了 ≠ 启用**。
+> 主要面向 Ampere / Ada / Hopper；本机 3090（sm_86）独立进程已验证 `sageattn()` 实算可用。
 
 ## 7. 数据与路径
 

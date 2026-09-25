@@ -2,6 +2,9 @@
 
 Ubuntu 服务器上 ComfyUI 升级（v0.33.1 → v0.37.0）的架构与操作文档。
 
+> **状态**：升级进行中（第 6 章完成，切换待执行）。
+> `ComfyUI2/`、env `comfyui2`、主清单与脚本是**升级产物**，不在服务器基础镜像里；基础镜像只有 `ComfyUI/`(v0.33.1) + env `comfyui`，重置后按[升级手册](docs/手册/升级-v0.37.0.md)重建。
+
 ## 文档地图
 
 ```text
@@ -16,7 +19,7 @@ docs/
 │   ├── 节点与脚本.md          # 节点数、禁用清单、脚本用法
 │   └── comfyui-2022.md        # 第二台机器环境说明
 └── assets/
-    ├── custom_nodes.list.full # 78 节点主清单
+    ├── custom_nodes.list.full # 节点主清单（78 URL / 77 节点名）
     └── scripts/*.sh           # 补节点 / 补依赖脚本
 ```
 
