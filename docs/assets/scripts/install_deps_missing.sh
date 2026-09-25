@@ -2,11 +2,12 @@
 # comfyui2 扩节点后补齐缺失依赖。
 #
 # 用法（在服务器上执行，脚本需先放到服务器，例如 /home/linux/）：
-#   bash /home/linux/install_deps_missing.sh 2>&1 | tee /tmp/deps_missing.log
+#   set -o pipefail; bash /home/linux/install_deps_missing.sh 2>&1 | tee /tmp/deps_missing.log
+#   （必须 set -o pipefail，否则管道会以 tee 的退出码为准，吞掉脚本失败）
 #
 # 关键：用 PIP_CONSTRAINT 锁死 numpy==2.5.3——任何节点若要求降级 numpy 会直接报错（识别不兼容），
 #       而不是被静默降级。torch 为无上界依赖，pip 见已满足不会改动。
-#       任一 pip 命令失败会被记录，结尾以非 0 退出并汇总失败数（不会「失败但显示成功」）。
+#       任一 pip 或末尾 pip check 失败会被记录，结尾以非 0 退出（不会「失败但显示成功」）。
 set -uo pipefail
 
 CONDA_SH="${CONDA_SH:-/home/linux/anaconda3/etc/profile.d/conda.sh}"
@@ -51,7 +52,8 @@ echo "=== pip check ==="
 if pip check; then
   echo "  pip check: 干净"
 else
-  echo "  !! pip check 仍有冲突（moviepy/pillow 冲突按文档 6.8 处理）" >&2
+  echo "  !! pip check 未通过（moviepy/pillow 冲突按文档 6.8 处理）" >&2
+  fail=$((fail + 1))
 fi
 
 if [ "$fail" -gt 0 ]; then
