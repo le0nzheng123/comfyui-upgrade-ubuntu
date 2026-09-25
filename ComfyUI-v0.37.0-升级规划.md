@@ -5,6 +5,20 @@
 
 当前机器尚未接 GPU，因此分阶段执行：**Phase A/B 现在即可完成，Phase C 等挂卡后执行。**
 
+## 运行环境（当前实测）
+
+| 项 | 值 |
+|---|---|
+| 主机 | ubuntu-37611 |
+| OS | Ubuntu 22.04.5 LTS |
+| CPU | 4 vCPU（AMD EPYC 7K62） |
+| 内存 | 7.7 GiB + 2 GiB swap |
+| 磁盘 | `/` 剩余 151 GB；模型位于 `/public/comfyui/shared`（virtiofs，不复制） |
+| GPU | 暂无；后续 vfio passthrough 接入 3080 / 3090 / 4080 / 4090 |
+| 现有生产 | conda `comfyui` + `/home/linux/ComfyUI`（v0.33.1，torch 2.13.0+cu130） |
+
+结论：**Phase 0 / A / B 现在即可执行**；Phase C 起需挂卡并重启。
+
 ---
 
 ## 0. 固定变量
