@@ -93,3 +93,12 @@
 | 6 | 未带 `--enable-manager-legacy-ui` | 仅 UI 差异 | ⚪ 视偏好 |
 | 7 | `ExecStartPre` 每次全量 `find` 并逐条写日志 | 启动略慢 | ⚪ 可选优化 |
 | 8 | 端口 8000 / 路径 `/public/comfyui/shared` | 基础设施差异 | ➖ 不改 |
+
+## 8. 其他补充
+
+- **模型路径**：无 `extra_model_paths.yaml`，模型全部通过软链提供。
+- **自定义节点来源**：6 个中仅 3 个为独立 git 仓库——`ComfyUI-Crystools`（`1.26.0`）、`ComfyUI-Easy-Use`（`v1.3.6`）、`ComfyUI-Login`（`5fce303`）；另外 3 个（`ComfyUI-Frame-Interpolation`、`ComfyUI-WD14-Tagger`、`comfyui_controlnet_aux`）来自 `/public/custom_nodes` 的**文件级软链、非独立 git 仓库**，Manager 无法就地更新（更新会落到 `/public` 或失败）。
+- **日志**：`/var/log/comfyui/comfyui.log` 有约 8 处 `[ERROR]`，均为登录初始化类，非致命。
+- **开机自启**：`supervisor` 服务 `enabled`，`comfyui` 程序 `autostart=true`，重启后自动拉起。
+- **代码版本控制**：`/root/ComfyUI` 为 `Comfy-Org/ComfyUI.git` 仓库，当前 `v0.33.1`。
+- **swap**：`/swapfile` 2G。
