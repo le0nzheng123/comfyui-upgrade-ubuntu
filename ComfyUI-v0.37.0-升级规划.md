@@ -121,9 +121,12 @@ PY
 ### A4. 取 v0.37.0 源码
 
 ```bash
-test ! -e "$NEW_DIR" || { echo "$NEW_DIR 已存在，停止"; return 1; }
-git clone --depth 1 --branch v0.37.0 \
-  https://github.com/Comfy-Org/ComfyUI.git "$NEW_DIR"
+if [ -e "$NEW_DIR" ]; then
+  echo "$NEW_DIR 已存在，跳过 clone"
+else
+  git clone --depth 1 --branch v0.37.0 \
+    https://github.com/Comfy-Org/ComfyUI.git "$NEW_DIR"
+fi
 cd "$NEW_DIR"
 git describe --tags --always        # 期望 v0.37.0
 ```
@@ -152,15 +155,18 @@ python -c "import torch; print(torch.__version__, torch.version.cuda)"   # 必�
 
 ```bash
 cd /tmp
-curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/sage-2.2.0-torch-2.14.0-cu130-py313-multism-sm80-sm86-sm89/sageattention-2.2.0-cp313-cp313-linux_x86_64.whl' -o sageattention.whl
+WHEEL=sageattention-2.2.0-cp313-cp313-linux_x86_64.whl
+curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/sage-2.2.0-torch-2.14.0-cu130-py313-multism-sm80-sm86-sm89/sageattention-2.2.0-cp313-cp313-linux_x86_64.whl' -o "$WHEEL"
 
-echo "4abb5690eebc91d7bc3cf8efafd9184b26abb0965f9ded838624b7ef67e026c3  sageattention.whl" | sha256sum -c -
+echo "4abb5690eebc91d7bc3cf8efafd9184b26abb0965f9ded838624b7ef67e026c3  $WHEEL" | sha256sum -c -
 
 conda activate "$NEW_ENV"
 python -c "import torch; print(torch.__version__)"       # 必须 2.14.0+cu130
-python -m pip install --no-deps ./sageattention.whl
+python -m pip install --no-deps "./$WHEEL"
 python -c "import sageattention, torch; print(sageattention.__file__, torch.__version__)"
 ```
+
+> pip 要求 wheel 文件名符合规范（含版本/Python 标签），**不要把 wheel 重命名为 `sageattention.whl`**，否则报 `Invalid wheel filename (wrong number of parts)`。
 
 - **Gate B：`import sageattention` 成功，且 `torch.__version__` 仍为 `2.14.0+cu130`。**
 - 用 `--no-deps` 安装，避免它顺带改动 torch。
