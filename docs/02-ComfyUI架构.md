@@ -125,7 +125,7 @@ server.py / PromptServer :8000
 
 > 计数口径：`custom_nodes/` 下的一级子目录，**排除 `__pycache__`**；`.disabled` 计入「节点目录」但单列禁用数。
 
-生产禁用清单（10，两批见[附录 · 节点与脚本](../附录/节点与脚本.md)）：
+生产禁用清单（10，两批见[06-节点与依赖](06-节点与依赖.md)）：
 `AIGODLIKE-COMFYUI-TRANSLATION`、`ComfyUI-Bringing-Old-Photos-Back-to-Life`、`ComfyUI-N-Nodes`、`ComfyUI-nunchaku`、`comfyui-mixlab-nodes`（升级前）；
 `Crystools-MonitorOnly`、`ComfyUI-Crystools-save`、`ComfyUI-IC-Light-Native`、`ComfyUI-segment-anything-2`、`ComfyUI-PuLID-Flux-Enhanced`（切换后去重/停维护）。
 
@@ -156,7 +156,7 @@ main.py
 
 ## 6. 注意力后端（Attention）
 
-注意力后端由启动参数选择，不是模型目录、也不是普通自定义节点（SageAttention 安装位置见 [01-系统](01-系统.md)）。
+注意力后端由启动参数选择，不是模型目录、也不是普通自定义节点（SageAttention 安装位置见 [01-系统架构](01-系统架构.md)）。
 
 ```text
 ComfyUI 节点 / 模型推理
@@ -170,7 +170,7 @@ ComfyUI 节点 / 模型推理
 > 当前生产启动参数：`--enable-manager --use-ck-attention --listen 0.0.0.0 --port 8000`。
 > ComfyUI v0.37.0 **原生支持** `--use-sage-attention`（`comfy/cli_args.py`，开关见 `model_management.sage_attention_enabled()`），但**装了 ≠ 启用**。
 > 启用 SageAttention 后仍受模型 `head_dim` 限制：kernel 未覆盖时该次推理报错并自动回退，例如 `Unsupported head_dim: 160, using pytorch attention instead.`
-> 优化项应与基础升级分开验收（见[升级手册](../手册/升级-v0.37.0.md) §7.2）。本机 3090（sm_86）独立进程已验证 `sageattn()` 实算可用。
+> 优化项应与基础升级分开验收（见[04-升级手册](04-升级手册.md) §7.2）。本机 3090（sm_86）独立进程已验证 `sageattn()` 实算可用。
 
 ## 7. 数据与路径
 
