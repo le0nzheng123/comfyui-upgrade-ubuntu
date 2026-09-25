@@ -325,7 +325,19 @@ python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.cuda
 - 独立进程：`torch 2.14.0+cu130`、`cuda 13.0`、`available True`；fp16 matmul OK。
 - SageAttention：导入 OK，`sageattn(q,q,q)` 在 3090 上实算 OK（fp16）。
 
-> 切换前还需：模型以 `extra_model_paths.yaml` 指向 `/public/comfyui/shared/models`（或灌软链），并跑通真实工作流。
+> 模型已灌软链到 `$NEW_DIR/models`（复用 `create_models_symlinks.sh` 逻辑，250 条，指向 `/public/comfyui/shared/models`），重启后可见；切换后由 systemd 自动重灌。剩余：跑通真实工作流。
+>
+> 灌软链命令（只新增，不动源文件）：
+>
+> ```bash
+> SOURCE=/public/comfyui/shared/models; TARGET="$NEW_DIR/models"; mkdir -p "$TARGET"
+> find "$SOURCE" -mindepth 1 | while read -r item; do
+>   rel="${item#$SOURCE/}"
+>   if [ -f "$item" ]; then
+>     if [ ! -e "$TARGET/$rel" ]; then mkdir -p "$(dirname "$TARGET/$rel")"; ln -s "$item" "$TARGET/$rel"; fi
+>   elif [ -d "$item" ]; then [ ! -d "$TARGET/$rel" ] && mkdir -p "$TARGET/$rel"; fi
+> done
+> ```
 
 ## 8. 切换
 
