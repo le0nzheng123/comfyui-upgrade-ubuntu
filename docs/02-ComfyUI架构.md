@@ -1,7 +1,7 @@
 # ComfyUI 应用架构
 
-> 应用目录：`/home/linux/ComfyUI`（当前生产 `v0.37.0`）｜旧版本备份 `/home/linux/ComfyUI-v0.33.1-<ts>`
-> 运行环境：`anaconda3/envs/comfyui2`（当前生产）｜`anaconda3/envs/comfyui`（旧，回滚用）
+> 应用目录：`/home/linux/ComfyUI`（当前生产 `v0.37.0`）
+> 运行环境：`anaconda3/envs/comfyui`（生产，由 `comfyui2` 改名；旧 env 与旧目录已清理）
 > 整理时间：2026-09-25
 
 ## 0. 总架构树
@@ -116,14 +116,14 @@ server.py / PromptServer :8000
     └── .disabled → 被跳过（ComfyUI 0.37 nodes.py 识别后缀）
 ```
 
-节点数（切换后）：
+节点数（清理后）：
 
 | 目录 | 版本 | 节点目录 | 禁用 | 生效 |
 |---|---|---|---|---|
 | `/home/linux/ComfyUI`（当前生产） | v0.37.0 | 77 | 10 | 67 |
-| `/home/linux/ComfyUI-v0.33.1-<ts>`（备份） | v0.33.1 | 32 | 0 | 32 |
 
 > 计数口径：`custom_nodes/` 下的一级子目录，**排除 `__pycache__`**；`.disabled` 计入「节点目录」但单列禁用数。
+> 旧 v0.33.1 目录（32 节点）已随清理删除，见 [07-升级后清理实录](07-升级后清理实录-2026-09-25.md)。
 
 生产禁用清单（10）与原因、影响见 [05-节点与依赖](05-节点与依赖.md) §3。
 
@@ -149,7 +149,7 @@ main.py
     └── --cpu       → CPUState.CPU，模型/采样/VAE 走 CPU
 ```
 
-当前服务器有 RTX 3090，生产环境 `comfyui2` 的 `torch.cuda.is_available()` 为 `True`，无需 `--cpu`。
+当前服务器有 RTX 3090，生产环境 `comfyui` 的 `torch.cuda.is_available()` 为 `True`，无需 `--cpu`。
 `--cpu-vae` 只影响 VAE，不能代替 `--cpu`。
 
 ## 6. 注意力后端（Attention）
