@@ -1,0 +1,79 @@
+# comfyui-2022 环境说明
+
+> 记录 `comfyui-2022` 这台 ComfyUI 实例的现状，并与 `ubuntu-37611` 对照。
+> 不含任何密码/token，凭据见运维记录。
+
+## 1. 主机
+
+| 项 | 值 |
+|---|---|
+| 主机名 | `comfyui-2022` |
+| 系统 | Ubuntu 22.04.5 LTS |
+| 登录 | `ssh -p 22154 root@175.155.64.171`（密码见运维记录） |
+| GPU | NVIDIA GeForce RTX 3060，12 GiB，驱动 `580.173.02`，compute cap `8.6`（sm_86） |
+| 内存 / 磁盘 | ~23 GiB RAM；overlay 98G（已用 35G） |
+
+## 2. ComfyUI 组件
+
+| 项 | 值 |
+|---|---|
+| ComfyUI | **v0.33.1**（commit `72865f4f`，2026-08-13），目录 `/root/ComfyUI` |
+| Python | `3.12.0`（base conda，`/root/miniconda3`） |
+| torch | `2.12.1+cu130`；torchvision `0.27.1+cu130`；torchaudio `2.11.0+cu130` |
+| 其他 | numpy `2.5.2`、transformers `5.15.0`、Manager `4.2.2`、frontend `1.48.7` |
+| 监听 | `0.0.0.0:8001` |
+| 登录 | `ComfyUI-Login` 已配密码（启动日志内含 API token） |
+
+## 3. 启动链路（supervisord）
+
+- 服务配置：`/etc/supervisor/conf.d/mornai-service-comfyui.conf`
+  - `autostart=true`、`autorestart=true`、`startretries=99999`、`priority=101`
+  - 日志：`stdout_logfile=/var/log/comfyui/comfyui.log`（10MB 轮转）
+  - 注入环境：`http_proxy`/`https_proxy=http://proxy.mornai.cn:7890`、`no_proxy=localhost,127.0.0.1`
+- 启动脚本：`/.mornai/tools/pkg/comfyui/comfyui.sh`
+  1. `source comfyui_env.sh`（`COMFYUI_PORT_HOST=8001`）
+  2. `cd /root/ComfyUI`
+  3. `create_comfyui_symlinks.sh`（`/public/models` → `/root/ComfyUI/models`）
+  4. `create_custom_models_symlinks.sh`（`/public/custom_nodes` → `/root/ComfyUI/custom_nodes`）
+  5. `create_cache_models_symlinks.sh`（`/public/cache_models` → `/root/.cache`）
+  6. `python3 main.py --enable-manager --enable-manager-legacy-ui --listen 0.0.0.0 --port 8001`
+- 其他受管服务：`jupyterlab`（:8000）、`fail2ban`、`meshagent`、`rsyslog`、`sshd`
+
+## 4. 共享盘
+
+`/public` 下：`models`、`custom_nodes`、`cache_models`、`workflows`、`fluxgym`。
+均以「文件级软链」方式挂进 `/root/ComfyUI` 及 `/root/.cache`，不复制实体。
+
+## 5. 自定义节点（6 个）
+
+`ComfyUI-Crystools`、`ComfyUI-Easy-Use`、`ComfyUI-Frame-Interpolation`、`ComfyUI-Login`、`ComfyUI-WD14-Tagger`、`comfyui_controlnet_aux`。
+
+## 6. 与 ubuntu-37611 对照
+
+| 项 | comfyui-2022（本文） | ubuntu-37611 |
+|---|---|---|
+| GPU | RTX 3060 12G | RTX 3090 24G |
+| 进程管理 | **supervisord** | **systemd**（`comfyui.service`） |
+| 运行环境 | base conda，Python 3.12，torch 2.12.1 | 旧 env `comfyui`（v0.33.1）+ 新 env `comfyui2`（待切换） |
+| ComfyUI 版本 | v0.33.1 | 旧 v0.33.1；新 v0.37.0（Py3.13/torch2.14） |
+| 共享盘路径 | `/public` | `/public/comfyui/shared` |
+| 共享挂载 | models + custom_nodes + cache_models(→~/.cache) | models + workflows（缺 cache_models、custom_nodes） |
+| 自定义节点 | 6 个 | 35 个 |
+| 监听 | `0.0.0.0:8001` | `0.0.0.0:8000`（脚本）；测试期手动 8001 |
+| 代理注入 | 是（supervisor env） | 否（systemd 未注入） |
+| Manager UI | 带 `--enable-manager-legacy-ui` | 未带 |
+
+> 两台是**独立环境**，仅公用同一个公网 IP（NAT 后不同端口）。
+
+## 7. ubuntu-37611 侧可改进项（对照后得出，供后续治理）
+
+| # | 问题 | 影响 | 可否修改 |
+|---|---|---|---|
+| 1 | systemd `User=root`，但代码/conda 属主为 `linux` | 产出图、缓存变 root 属主，权限混乱 | ✅ 改 `User=linux`（需回归 ExecStartPre 与端口） |
+| 2 | 服务日志无轮转：`StandardOutput=null` + 重定向 `/home/linux/comfyui.log`，`logrotate.d` 只配了 `symlinks.log` | 日志无限增长，journald 无记录 | ✅ 加 logrotate 或改走 journald |
+| 3 | `Restart=on-failure` | 正常退出不自动拉起 | ✅ 改 `Restart=always` |
+| 4 | 缺 `cache_models/huggingface` 共享软链 | 跨机不共享 HF 缓存（当前影响小） | ⚠️ 只链 `huggingface` 子目录，勿整体链 `.cache` |
+| 5 | 缺 `custom_nodes` 共享软链 | 无（本机自管节点） | ➖ 设计差异，不动 |
+| 6 | 未带 `--enable-manager-legacy-ui` | 仅 UI 差异 | ⚪ 视偏好 |
+| 7 | `ExecStartPre` 每次全量 `find` 并逐条写日志 | 启动略慢 | ⚪ 可选优化 |
+| 8 | 端口 8000 / 路径 `/public/comfyui/shared` | 基础设施差异 | ➖ 不改 |
