@@ -37,20 +37,11 @@ source /home/linux/anaconda3/etc/profile.d/conda.sh
 
 ## 执行环境
 
-| 命令 / 步骤 | 在哪个环境执行 |
-|---|---|
-| 变量导出、`git`、`rsync`、`curl`、`sha256sum`、`sudo systemctl`、`apt` | 任意 shell（base 也可） |
-| 第 1 章 `pip freeze` / `conda list` | 旧环境 `comfyui` |
-| `conda create` / 环境管理 | base（推荐） |
-| 第 2.2–6 章所有 `python` / `pip` | 新环境 `comfyui2` |
-| 第 7 章 `python -c` | 新环境 `comfyui2` |
-| 第 8/9 章切换、回滚 | 系统命令，任意环境 |
+- `conda create` / 环境管理：base。
+- 第 1 章 `pip freeze` / `conda list`：旧环境 `comfyui`。
+- 第 2.2–7 章所有 `python` / `pip`：新环境 `comfyui2`。
 
-要点：
-
-- **绝不要**在 base 里 `pip install` 或 `python main.py`；所有 Python 操作先 `conda activate comfyui2`。
-- 没有哪条命令"必须"在 base，只有 conda 环境管理习惯放 base。
-- 每开新终端都要重新执行「变量」一节；非交互式 SSH 需先 `source /home/linux/anaconda3/etc/profile.d/conda.sh`，否则 `conda activate` 不可用。
+> base 里不要 `pip install` / `python main.py`；新开终端要重新执行「变量」一节。
 
 ## 1. 快照
 
