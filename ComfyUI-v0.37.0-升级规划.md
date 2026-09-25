@@ -196,7 +196,7 @@ python main.py --cpu --disable-all-custom-nodes --enable-manager --listen 127.0.
 
 ## 6. 迁移节点
 
-> 状态：⬜ 待执行。
+> 状态：🔄 进行中（节点代码已迁移，正在补依赖）。
 
 ### 6.1 复制节点
 
@@ -231,17 +231,45 @@ python main.py --cpu --enable-manager --listen 127.0.0.1 --port 8001 2>&1 | tee 
 
 收集 `IMPORT FAILED` / `Cannot import` / `ModuleNotFoundError` 的节点。
 
+**实测失败清单（2026-09-25）：**
+
+| 节点 | 缺失模块 |
+|---|---|
+| comfyui_controlnet_aux | `cv2` |
+| comfyui_sunxAI_facetools | `cv2` |
+| ComfyUI-layerdiffuse | `cv2` |
+| ComfyUI-PuLID-Flux-Enhanced | `insightface` |
+| comfyui-tensorops | `surrealist` |
+| ComfyUI-WD14-Tagger | `onnxruntime` |
+| ComfyUI-Login | `aiohttp_session` |
+| ComfyUI-SUPIR | `omegaconf` |
+| ComfyUI_ZenID | `cv2` |
+
+> 另有节点在启动时自装依赖（compel、deep-translator、argostranslate、googletrans-py、pyOpenSSL 等），连带装入 notebook/jupyterlab/spacy 等，属预期，暂不清理；torch 未被改动。
+
 ### 6.4 补依赖
 
 ```bash
-cd "$NEW_DIR/custom_nodes/<失败节点目录>"
-python -m pip install -r requirements.txt
-python -m pip check
-python -c "import torch; print(torch.__version__)"     # 必须 2.14.0+cu130
+cd "$NEW_DIR"
+
+# 一批：基础缺失
+python -m pip install opencv-python "aiohttp_session[secure]" onnxruntime omegaconf surrealist
+
+# 逐节点完整依赖
+for n in comfyui_controlnet_aux comfyui_sunxAI_facetools ComfyUI-layerdiffuse \
+         ComfyUI-PuLID-Flux-Enhanced comfyui-tensorops ComfyUI-WD14-Tagger \
+         ComfyUI-Login ComfyUI-SUPIR ComfyUI_ZenID; do
+  echo "===== $n ====="
+  python -m pip install -r "custom_nodes/$n/requirements.txt"
+  python -m pip check | tail -1
+  python -c "import torch; print(torch.__version__)"     # 必须 2.14.0+cu130
+done
 ```
 
-任何依赖若要求降级 torch，放弃该节点并记入不兼容清单。
-缺编译工具链时：`sudo apt-get install -y gcc cmake libgl1 libglib2.0-0 libsm6 libxrender1 libxext6`。
+- `mediapipe`(1.0.1)、`insightface`(2.0)、`onnxruntime`(1.30)、`pytorch-lightning`(2.6.6)、`open-clip-torch`(3.3.0) 均有 py313 轮子（已干跑确认）。
+- `onnxruntime-gpu` 仅 GPU 推理需要；无卡阶段若与 `onnxruntime` 冲突，可先只装 `onnxruntime`。
+- 任何依赖若要求降级 torch，放弃该节点并记入不兼容清单。
+- 缺编译工具链时：`sudo apt-get install -y gcc cmake libgl1 libglib2.0-0 libsm6 libxrender1 libxext6`。
 
 ### 6.5 不兼容清单
 
