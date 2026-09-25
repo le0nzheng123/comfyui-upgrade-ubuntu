@@ -15,6 +15,9 @@ export NEW_DIR=/home/linux/ComfyUI2
 export OLD_ENV=comfyui
 export NEW_ENV=comfyui2
 export PROXY=http://proxy.mornai.cn:7890
+export http_proxy=$PROXY
+export https_proxy=$PROXY
+export PIP_INDEX_URL=https://pypi.org/simple
 source /home/linux/anaconda3/etc/profile.d/conda.sh
 ```
 
@@ -60,11 +63,9 @@ python -V          # 期望 Python 3.13.x
 
 ### A2. 安装官方 CUDA 13.0 PyTorch
 
-官方命令（ComfyUI README / NVIDIA）：
+官方命令（ComfyUI README / NVIDIA）。`PIP_INDEX_URL` 已在 §0 设为 `https://pypi.org/simple`，所有 pip 一律走官方源，不使用 USTC 镜像：
 
 ```bash
-export http_proxy=$PROXY
-export https_proxy=$PROXY
 python -m pip install torch torchvision torchaudio \
   --extra-index-url https://download.pytorch.org/whl/cu130
 ```
@@ -104,8 +105,7 @@ python -m pip check
 python -c "import torch; print(torch.__version__, torch.version.cuda)"   # 必须仍是 +cu130
 ```
 
-> 若某个包在 USTC 镜像 404，临时切官方源（走代理）：
-> `python -m pip install -r requirements.txt -i https://pypi.org/simple`
+> 已统一使用 `https://pypi.org/simple`（见 §0），不再使用 USTC 镜像。
 
 ### A6. 核心 CPU 冒烟（Gate B）
 
@@ -183,6 +183,9 @@ python -c "import torch; print(torch.__version__)"     # 一旦不再是 +cu130�
 ```
 
 > 规则：任何依赖若要求降级 torch，直接放弃该节点，并记入不兼容清单。
+>
+> 若某节点需要编译扩展却缺少工具链，按报错补装 apt 包（一次装齐）：
+> `sudo apt-get install -y gcc cmake libgl1 libglib2.0-0 libsm6 libxrender1 libxext6`
 
 ### B5. 不兼容清单（按官方 baseline 判定）
 
@@ -198,7 +201,6 @@ python -c "import torch; print(torch.__version__)"     # 一旦不再是 +cu130�
 
 ```bash
 cd /tmp
-export https_proxy=$PROXY http_proxy=$PROXY
 curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/sage-2.2.0-torch-2.13.0-cu130-py313-multism-sm80-sm86-sm89/sageattention-2.2.0-cp313-cp313-linux_x86_64.whl' -o sageattention.whl
 curl -fL 'https://github.com/le0nzheng123/sage-wheels-linux/releases/download/sage-2.2.0-torch-2.13.0-cu130-py313-multism-sm80-sm86-sm89/SHA256SUMS' -o SHA256SUMS
 sha256sum -c SHA256SUMS
