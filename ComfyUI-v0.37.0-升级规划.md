@@ -273,12 +273,13 @@ done
 
 **实测（2026-09-25）：** 9 个节点全部补齐；补装 `segment-anything==1.0`；`torch 2.14.0+cu130`、`numpy 2.5.3`、`pip check` 干净，无 torch/numpy 降级。
 
-### 6.5 不兼容清单
+### 6.5 不兼容 / 可选禁用清单
 
 | 组件 | 原因 | 处理 |
 |---|---|---|
 | `ComfyUI-nunchaku` | 需 nunchaku wheel（最高 torch 2.12），本环境 torch 2.14 | 已禁用 |
 | `comfyui-mixlab-nodes` | 非必需；全局 patch aiohttp，借 Manager 联网时刷 `Use Proxy` 日志 | 已禁用 |
+| `AIGODLIKE-COMFYUI-TRANSLATION` | 已停止维护；ComfyUI 官方已内置 i18n 翻译 | 已禁用 |
 | `xformers` | 不在官方 baseline，且会拉低 torch | 不安装 |
 | `segment_anything` | 可安装，非不兼容 | 已装 `segment-anything==1.0` |
 
@@ -288,7 +289,10 @@ done
 cd "$NEW_DIR/custom_nodes"
 mv ComfyUI-nunchaku ComfyUI-nunchaku.disabled
 mv comfyui-mixlab-nodes comfyui-mixlab-nodes.disabled
+mv AIGODLIKE-COMFYUI-TRANSLATION AIGODLIKE-COMFYUI-TRANSLATION.disabled
 ```
+
+> 其余「前端 legacy API」DEPRECATION 警告来自 `ComfyUI_smZNodes`、`ComfyUI_Custom_Nodes_AlekPet`、`ComfyUI-Easy-Use`、`ComfyUI-Custom-Scripts`、`comfyui-art-venture` 等仍在使用旧前端路径（`scripts/ui.js` 等），当前仅警告、不影响出图；是否禁用取决于各自工作流是否用到，非强制。
 
 > 补充：日志里成片 `Use Proxy: http://...` 来自 `comfyui-mixlab-nodes/__init__.py:446`（它 patch 了 `aiohttp.ClientSession._request`，每请求打一行）；触发源是 ComfyUI-Manager 启动时一次性全量拉取 `api.comfy.org/nodes`（`network_mode=public`，30 条/页，约 180+ 页）。属一次性任务，缓存写入 `user/__manager/cache/` 后不再刷；禁用 mixlab 即不再打印。
 
