@@ -38,7 +38,7 @@
 │   ├── ComfyUI-Inspyrenet-Rembg / comfyui-tensorops / facerestore_cf
 │   ├── comfyui-workspace-manager / ComfyUI-Login / Crystools
 │   ├── rgthree-comfy / ComfyUI-Frame-Interpolation / comfyui-art-venture
-│   └── …（生产 77 个，其中 5 个 .disabled）
+│   └── …（生产 77 个，其中 10 个 .disabled）
 │
 ├── models/                                      # 模型目录（新环境为共享盘软链）
 │   ├── checkpoints / diffusion_models / unet / vae
@@ -120,12 +120,14 @@ server.py / PromptServer :8000
 
 | 目录 | 版本 | 节点目录 | 禁用 | 生效 |
 |---|---|---|---|---|
-| `/home/linux/ComfyUI`（当前生产） | v0.37.0 | 77 | 5 | 72 |
+| `/home/linux/ComfyUI`（当前生产） | v0.37.0 | 77 | 10 | 67 |
 | `/home/linux/ComfyUI-v0.33.1-<ts>`（备份） | v0.33.1 | 32 | 0 | 32 |
 
 > 计数口径：`custom_nodes/` 下的一级子目录，**排除 `__pycache__`**；`.disabled` 计入「节点目录」但单列禁用数。
 
-生产禁用清单：`ComfyUI-nunchaku`、`comfyui-mixlab-nodes`、`AIGODLIKE-COMFYUI-TRANSLATION`、`ComfyUI-Bringing-Old-Photos-Back-to-Life`、`ComfyUI-N-Nodes`。
+生产禁用清单（10，两批见[附录 · 节点与脚本](../附录/节点与脚本.md)）：
+`AIGODLIKE-COMFYUI-TRANSLATION`、`ComfyUI-Bringing-Old-Photos-Back-to-Life`、`ComfyUI-N-Nodes`、`ComfyUI-nunchaku`、`comfyui-mixlab-nodes`（升级前）；
+`Crystools-MonitorOnly`、`ComfyUI-Crystools-save`、`ComfyUI-IC-Light-Native`、`ComfyUI-segment-anything-2`、`ComfyUI-PuLID-Flux-Enhanced`（切换后去重/停维护）。
 
 ## 4. ComfyUI Manager
 
@@ -152,24 +154,23 @@ main.py
 当前服务器有 RTX 3090，生产环境 `comfyui2` 的 `torch.cuda.is_available()` 为 `True`，无需 `--cpu`。
 `--cpu-vae` 只影响 VAE，不能代替 `--cpu`。
 
-## 6. SageAttention 在推理链中的位置
+## 6. 注意力后端（Attention）
 
-SageAttention 是注意力后端，不是模型目录、也不是普通自定义节点（安装位置见 [01-系统](01-系统.md)）。
+注意力后端由启动参数选择，不是模型目录、也不是普通自定义节点（SageAttention 安装位置见 [01-系统](01-系统.md)）。
 
 ```text
 ComfyUI 节点 / 模型推理
 └── comfy.ldm.modules.attention
-    ├── 默认 PyTorch SDPA（当前生效）
-    ├── xformers（未装）
-    └── SageAttention 2.2.0（已安装，需 --use-sage-attention 启用）
-        └── sageattn(...)
+    ├── 默认 PyTorch SDPA
+    ├── Comfy Kitchen attention   ← 当前生产（--use-ck-attention，日志 "Using Comfy Kitchen attention"）
+    ├── SageAttention 2.2.0（已安装，需 --use-sage-attention 启用；当前未启用）
+    └── xformers（未装）
 ```
 
-> ComfyUI v0.37.0 **原生支持** `--use-sage-attention`（定义在 `comfy/cli_args.py`，开关见 `model_management.sage_attention_enabled()`）。
-> 但**装了 ≠ 启用**：不加参数即走 PyTorch attention。当前生产**未启用**（启动脚本无该参数）。
-> 启用后仍受模型 attention `head_dim` 限制：kernel 未覆盖时该次推理报错并自动回退，例如 `Unsupported head_dim: 160, using pytorch attention instead.`
-> 因此优化项应与基础升级分开验收（见[升级手册](../手册/升级-v0.37.0.md) §7.2）：先用默认 attention 切换，再对白名单模型验证。
-> 主要面向 Ampere / Ada / Hopper；本机 3090（sm_86）独立进程已验证 `sageattn()` 实算可用。
+> 当前生产启动参数：`--enable-manager --use-ck-attention --listen 0.0.0.0 --port 8000`。
+> ComfyUI v0.37.0 **原生支持** `--use-sage-attention`（`comfy/cli_args.py`，开关见 `model_management.sage_attention_enabled()`），但**装了 ≠ 启用**。
+> 启用 SageAttention 后仍受模型 `head_dim` 限制：kernel 未覆盖时该次推理报错并自动回退，例如 `Unsupported head_dim: 160, using pytorch attention instead.`
+> 优化项应与基础升级分开验收（见[升级手册](../手册/升级-v0.37.0.md) §7.2）。本机 3090（sm_86）独立进程已验证 `sageattn()` 实算可用。
 
 ## 7. 数据与路径
 
