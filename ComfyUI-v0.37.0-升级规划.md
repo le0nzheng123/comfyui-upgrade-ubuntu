@@ -196,7 +196,7 @@ python main.py --cpu --disable-all-custom-nodes --enable-manager --listen 127.0.
 
 ## 6. 迁移节点
 
-> 状态：🔄 进行中（节点代码已迁移，正在补依赖）。
+> 状态：✅ 已完成（9 个节点补齐依赖，nunchaku 已禁用）。
 
 ### 6.1 复制节点
 
@@ -271,13 +271,22 @@ done
 - 任何依赖若要求降级 torch，放弃该节点并记入不兼容清单。
 - 缺编译工具链时：`sudo apt-get install -y gcc cmake libgl1 libglib2.0-0 libsm6 libxrender1 libxext6`。
 
+**实测（2026-09-25）：** 9 个节点全部补齐；补装 `segment-anything==1.0`；`torch 2.14.0+cu130`、`numpy 2.5.3`、`pip check` 干净，无 torch/numpy 降级。
+
 ### 6.5 不兼容清单
 
 | 组件 | 原因 | 处理 |
 |---|---|---|
-| `ComfyUI-nunchaku` / nunchaku | 官方 wheel 最高支持 torch 2.12 | 放弃 |
+| `ComfyUI-nunchaku` | 需 nunchaku wheel（最高 torch 2.12），本环境 torch 2.14 | 已禁用 |
 | `xformers` | 不在官方 baseline，且会拉低 torch | 不安装 |
-| 其它 | 装不上或需降 torch | 逐条记录 |
+| `segment_anything` | 可安装，非不兼容 | 已装 `segment-anything==1.0` |
+
+禁用方式（ComfyUI 0.37 会跳过 `.disabled` 目录，`nodes.py:2369`）：
+
+```bash
+cd "$NEW_DIR/custom_nodes"
+mv ComfyUI-nunchaku ComfyUI-nunchaku.disabled
+```
 
 ### 6.6 全节点冒烟
 
@@ -287,6 +296,9 @@ python main.py --cpu --enable-manager --listen 127.0.0.1 --port 8001
 ```
 
 目标节点全部 import 成功、日志无 `IMPORT FAILED`。
+
+**实测（2026-09-25）：** `Starting server` / `To see the GUI` 正常，`grep IMPORT FAILED` 无输出（全部节点导入成功）。
+`curl /system_stats` 返回 `401`，来自 `ComfyUI-Login`（未设密码），非服务故障。
 
 ## 7. GPU 验证
 
@@ -353,7 +365,7 @@ sudo systemctl start comfyui
 | SageAttention | ✅ | import 成功，torch 未被改动 |
 | 核心冒烟 | ✅ | `/system_stats`、`/object_info` 正常 |
 | Manager | ✅ | 能启动 |
-| 节点迁移 | ⬜ | 目标节点全部 import 成功 |
+| 节点迁移 | ✅ | 目标节点全部 import 成功；nunchaku 已禁用（Login 需配密码） |
 | GPU | ⬜ | `cuda.is_available()==True`，逐卡与工作流通过 |
 | 切换 | ⬜ | systemd 正常，8000 端口，`git describe` = v0.37.0 |
 
@@ -372,3 +384,4 @@ sudo systemctl start comfyui
 11. 挂卡时确认 Secure Boot / MOK 与 580 DKMS 签名；vfio 绑定与 IOMMU 分组；多卡不同显存逐卡 `CUDA_VISIBLE_DEVICES` 验证。
 12. 本地 `curl` 会走代理导致 502，用 `--noproxy '*'`。
 13. 新环境装完把 `pip freeze` 存入备份目录。
+14. `ComfyUI-Login` 兼容但需在 `ComfyUI/login/PASSWORD` 配置密码，否则所有接口返回 `401`；CPU 冒烟可临时改名 `.disabled`，切换前再决定配密码或保持禁用。
