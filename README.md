@@ -18,7 +18,6 @@ sudo apt autoremove -y
 sudo reboot
 ```
 
-> `apt upgrade` 遇内核/grub/配置文件冲突仍可能弹交互，`-y` 不能完全免；需全自动可加 `DEBIAN_FRONTEND=noninteractive`。
 > 重启后重新登录，按 [04-升级手册](docs/04-升级手册.md) 从零执行。
 
 ## 文档地图
