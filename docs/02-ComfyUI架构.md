@@ -125,9 +125,7 @@ server.py / PromptServer :8000
 
 > 计数口径：`custom_nodes/` 下的一级子目录，**排除 `__pycache__`**；`.disabled` 计入「节点目录」但单列禁用数。
 
-生产禁用清单（10，两批见[06-节点与依赖](06-节点与依赖.md)）：
-`AIGODLIKE-COMFYUI-TRANSLATION`、`ComfyUI-Bringing-Old-Photos-Back-to-Life`、`ComfyUI-N-Nodes`、`ComfyUI-nunchaku`、`comfyui-mixlab-nodes`（升级前）；
-`Crystools-MonitorOnly`、`ComfyUI-Crystools-save`、`ComfyUI-IC-Light-Native`、`ComfyUI-segment-anything-2`、`ComfyUI-PuLID-Flux-Enhanced`（切换后去重/停维护）。
+生产禁用清单（10，分两批）与原因、影响见 [06-节点与依赖](06-节点与依赖.md) §3。
 
 ## 4. ComfyUI Manager
 
