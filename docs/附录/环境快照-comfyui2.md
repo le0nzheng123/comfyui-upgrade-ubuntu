@@ -27,6 +27,8 @@ docs/assets/
 
 > PyTorch 走官方 cu130 源，不在 PyPI；复现时先按手册 2.2 装 torch，其余再按 freeze 锁版本。
 
+> ⚠️ 快照抓取时 **`moviepy==2.2.1` 尚未卸载**，因此 `pip check` 有 1 条 `moviepy requires pillow<12.0` 冲突——即手册 6.8 **未执行**。执行 6.8 后此文件会不再含 moviepy。
+
 ## 3. 节点提交
 
 `comfyui2-custom-nodes-commits.csv` 格式 `名称,tag,commit`，**含 `.disabled` 目录**。
