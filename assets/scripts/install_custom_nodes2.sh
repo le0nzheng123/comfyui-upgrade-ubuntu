@@ -26,6 +26,9 @@ source "$CONDA_SH" || { echo "FATAL: 无法 source $CONDA_SH" >&2; exit 1; }
 conda activate "$ENV_NAME" || { echo "FATAL: conda activate $ENV_NAME 失败" >&2; exit 1; }
 
 [ -f "$LIST" ] || { echo "FATAL: 清单不存在: $LIST" >&2; exit 1; }
+if [ -n "$COMMITS_CSV" ] && [ ! -f "$COMMITS_CSV" ]; then
+  echo "FATAL: 指定了 COMMITS_CSV 但文件不存在: $COMMITS_CSV" >&2; exit 1
+fi
 
 export https_proxy=http://proxy.mornai.cn:7890
 export http_proxy=http://proxy.mornai.cn:7890
@@ -34,16 +37,26 @@ export no_proxy=127.0.0.1,localhost
 DEST="$TARGET/custom_nodes"
 cd "$DEST" || { echo "FATAL: 目标目录不存在: $DEST" >&2; exit 1; }
 
-pin_commit() {  # $1 = 节点目录名；按 COMMITS_CSV 检出记录 commit
-  [ -n "$COMMITS_CSV" ] && [ -f "$COMMITS_CSV" ] || return 0
-  local commit
-  commit=$(awk -F, -v n="$1" '$1==n{print $3}' "$COMMITS_CSV" | head -1)
-  [ -n "$commit" ] || return 0
-  if git -C "$1" fetch --depth 1 origin "$commit" >/dev/null 2>&1 && \
-     git -C "$1" checkout -q "$commit" >/dev/null 2>&1; then
+pin_commit() {  # $1=节点名  $2=实际目录（可能是 name 或 name.disabled）
+  [ -n "$COMMITS_CSV" ] || return 0          # 未要求精确复现，不 pin
+  local name="$1" path="$2" commit
+  if [ ! -d "$path/.git" ]; then
+    echo "  (非 git 仓库，无法 pin，跳过)"
+    return 0
+  fi
+  # CSV 里禁用节点名带 .disabled，两种都试
+  commit=$(awk -F, -v n="$name" -v nd="$name.disabled" \
+    '$1==n || $1==nd {print $3}' "$COMMITS_CSV" | head -1)
+  if [ -z "$commit" ]; then
+    echo "  !! COMMITS_CSV 中找不到 $name，无法精确复现"
+    return 1
+  fi
+  if git -C "$path" fetch --depth 1 origin "$commit" >/dev/null 2>&1 && \
+     git -C "$path" checkout -q "$commit" >/dev/null 2>&1; then
     echo "  pin -> $commit"
   else
-    echo "  !! pin 失败 ($commit)，保留最新"
+    echo "  !! pin 失败 ($commit)"
+    return 1
   fi
 }
 
@@ -52,11 +65,17 @@ while read -r url; do
   [ -z "$url" ] && continue
   name=$(basename "$url" | sed 's/\.git.*$//')
   if [ "$name" = "ComfyUI-Manager" ]; then echo "SKIP(pip)  $name"; continue; fi
-  if [ -e "$name" ] || [ -e "$name.disabled" ]; then echo "SKIP(存在) $name"; continue; fi
+  # 已存在（含禁用）也要按 CSV 固定版本
+  if [ -e "$name.disabled" ]; then
+    echo "SKIP(已禁用) $name"; pin_commit "$name" "$name.disabled" || fail=$((fail + 1)); continue
+  fi
+  if [ -e "$name" ]; then
+    echo "SKIP(存在) $name"; pin_commit "$name" "$name" || fail=$((fail + 1)); continue
+  fi
   if timeout "$CLONE_TIMEOUT" git clone --depth 1 "$url" "$name" >/dev/null 2>&1; then
-    echo "CLONED    $name"; pin_commit "$name"
+    echo "CLONED    $name"; pin_commit "$name" "$name" || fail=$((fail + 1))
   elif timeout "$CLONE_TIMEOUT" git clone --depth 1 --filter=blob:none "$url" "$name" >/dev/null 2>&1; then
-    echo "CLONED(*) $name  (blob:none 重试)"; pin_commit "$name"
+    echo "CLONED(*) $name  (blob:none 重试)"; pin_commit "$name" "$name" || fail=$((fail + 1))
   else
     rm -rf "$name"
     echo "FAIL      $name  ($url)"
