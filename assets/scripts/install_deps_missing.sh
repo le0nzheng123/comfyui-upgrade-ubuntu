@@ -48,11 +48,19 @@ step litelama
 step hydra-core
 
 echo "=== 安装后 ==="; ver
+
+# 已知冲突：moviepy 要 pillow<12，而 rembg/transparent-background 要 pillow>=12.1；
+# moviepy 无活跃节点依赖（N-Nodes 已禁用），先卸载，避免末尾 pip check 误判为失败。
+if pip show moviepy >/dev/null 2>&1; then
+  echo "=== 卸载 moviepy（已知 pillow 冲突，无活跃节点依赖）==="
+  pip uninstall -y moviepy
+fi
+
 echo "=== pip check ==="
 if pip check; then
   echo "  pip check: 干净"
 else
-  echo "  !! pip check 未通过（moviepy/pillow 冲突按文档 6.8 处理）" >&2
+  echo "  !! pip check 仍有其它冲突（非 moviepy/pillow），需人工处理" >&2
   fail=$((fail + 1))
 fi
 
