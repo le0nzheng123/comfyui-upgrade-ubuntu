@@ -1,0 +1,84 @@
+name: Build ComfyUI Linux
+
+on:
+  workflow_dispatch:
+    inputs:
+      comfyui_tag:
+        description: 'ComfyUI tag；留空跟随最新正式 Windows NVIDIA 发布版'
+        type: string
+        default: ''
+      python_version:
+        description: 'Python 版本'
+        type: choice
+        options: ['3.13', '3.12']
+        default: '3.13'
+      cuda:
+        description: 'NVIDIA PyTorch CUDA wheel 分支'
+        type: choice
+        options: ['cu130', 'cu128', 'cu126']
+        default: 'cu130'
+  schedule:
+    - cron: '23 */6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: comfyui-linux-build
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: ${{ inputs.python_version || '3.13' }}
+  CUDA_FLAVOR: ${{ inputs.cuda || 'cu130' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select official release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.comfyui_tag }}
+        run: python3 scripts/select_release.py
+      - name: Validate project scripts
+        if: steps.release.outputs.build == 'true'
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          shellcheck scripts/*.sh
+          python3 -m unittest discover -s tests -v
+      - name: Free runner disk space
+        if: steps.release.outputs.build == 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h .
+      - name: Install build tools and Miniforge
+        if: steps.release.outputs.build == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libglib2.0-0
+          curl --fail --location --retry 3 https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh -o "$RUNNER_TEMP/miniforge.sh"
+          bash "$RUNNER_TEMP/miniforge.sh" -b -p "$RUNNER_TEMP/miniforge"
+          echo "$RUNNER_TEMP/miniforge/bin" >> "$GITHUB_PATH"
+      - name: Build and test bundle
+        if: steps.release.outputs.build == 'true'
+        env:
+          COMFYUI_TAG: ${{ steps.release.outputs.tag }}
+          BUILD_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash scripts/build.sh
+      - name: Publish tested bundle
+        if: steps.release.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.release_tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx true; then
+            gh release delete "$RELEASE_TAG" --yes
+          fi
+          gh release create "$RELEASE_TAG" dist/* \
+            --draft --target "$GITHUB_SHA" \
+            --title "ComfyUI ${{ steps.release.outputs.tag }} Linux x86_64 / $CUDA_FLAVOR / Python $PYTHON_VERSION" \
+            --notes-file build/release-notes.md
+          gh release edit "$RELEASE_TAG" --draft=false --latest=false
