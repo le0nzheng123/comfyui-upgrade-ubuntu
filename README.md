@@ -17,7 +17,7 @@
 
 | 参数 | 默认值 | 用途 |
 | --- | --- | --- |
-| ComfyUI tag | 留空 | 留空选最新带 Windows NVIDIA 包的正式 Release；也可填 `v0.46.0` |
+| ComfyUI tag | 留空 | 留空选最新带 Windows NVIDIA 包的正式 Release；也可填 `v0.47.0` |
 | Python 版本 | `3.13` | 可选 `3.12`，不是服务器原有 Python 版本 |
 | CUDA 分支 | `cu130` | 可选 `cu128` / `cu126`，都只针对 NVIDIA |
 
@@ -31,7 +31,7 @@
 
 不额外手动锁死全部依赖：遵循该 tag 的 `requirements.txt` 和 `manager_requirements.txt`，官方已经固定的版本仍然保留。Python 小版本、NVIDIA CUDA wheel 分支作为构建参数明确选择。
 
-构建会使用指定 CUDA 分支的官方 PyTorch wheel 源，安装 ComfyUI / Manager 依赖，执行 `pip check`、模块导入和 CPU 启动检查。打包后还会在另一条路径解压、执行 `conda-unpack` 并再次检查启动，验证环境迁移。
+构建会使用指定 CUDA 分支的官方 PyTorch wheel 源，按该 tag 的 `requirements.txt` 和 `manager_requirements.txt` 安装 ComfyUI / Manager 依赖（不额外锁定 `comfyui_manager` 版本），执行 `pip check`、模块导入、`cm-cli` 检查（需设置 `COMFYUI_PATH`）和 CPU 启动检查。打包后还会在另一条路径解压、执行 `conda-unpack` 并再次检查启动，验证环境迁移。
 
 `pip-freeze.txt` 和 `conda-explicit.txt` 是每次构建的记录，不参与下次版本锁定。同一个 tag 在不同日期重新构建，依赖可能不同；冲突会使构建失败，需要修复配置。
 
@@ -71,7 +71,7 @@ cd /home/linux/comfyui-downloads/build-1
 gh release download <本仓库Release标签> --repo le0nzheng123/comfyui-upgrade-ubuntu
 ```
 
-`<本仓库Release标签>` 要替换为实际标签，例如 Actions 生成的 `linux-v0.46.0-cu130-py3.13-build...`，不是直接填写官方 `v0.46.0`。服务器没有 `gh` 时，可在本地下载全部附件后用 `scp` 上传；无需为下载而改动运行环境。每次发布使用独立下载目录，避免混合不同包。
+`<本仓库Release标签>` 要替换为实际标签，例如 Actions 生成的 `linux-v0.47.0-cu130-py3.13-build47260098565-1`（定时构建为 `linux-v0.47.0-cu130-py3.13`），不是直接填写官方 `v0.47.0`。服务器没有 `gh` 时，可在本地下载全部附件后用 `scp` 上传；无需为下载而改动运行环境。每次发布使用独立下载目录，避免混合不同包。
 
 ### 部署到新目录进行测试
 
