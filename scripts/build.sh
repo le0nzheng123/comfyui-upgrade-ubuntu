@@ -21,7 +21,7 @@ export PYTHONUNBUFFERED=1
 git clone --depth 1 --branch "$COMFYUI_TAG" https://github.com/Comfy-Org/ComfyUI.git "$PACKAGE/ComfyUI"
 "$PY" -m pip install -r "$PACKAGE/ComfyUI/requirements.txt" -r "$PACKAGE/ComfyUI/manager_requirements.txt"
 "$PY" -m pip check
-"$PY" -c 'import torch, torchvision, torchaudio; import comfyui_manager; print("PyTorch:", torch.__version__)'
+PYTHONPATH="$PACKAGE/ComfyUI" "$PY" -c 'import torch, torchvision, torchaudio; import comfyui_manager; print("PyTorch:", torch.__version__)'
 "$PREFIX/bin/cm-cli" --help > "$ROOT/build/cm-cli-help.txt"
 bash scripts/smoke-test.sh "$PREFIX" "$PACKAGE/ComfyUI"
 # 清单用于排错，不限制下次构建的依赖解析。
