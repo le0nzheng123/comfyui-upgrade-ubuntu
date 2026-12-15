@@ -4,8 +4,19 @@
 
 ## 整合包内容
 
-- **包含**：独立可迁移 Conda 环境（Python、CUDA 版 PyTorch、ComfyUI 及 ComfyUI-Manager 依赖）、指定 tag 的 ComfyUI 纯净源码、构建清单（`build-info.txt`、`pip-freeze.txt`、`conda-explicit.txt`）。
-- **不包含**：第三方插件、模型文件、用户数据与启动脚本。
+合并解压后的目录结构：
+
+```text
+├── env.tar.gz          # conda-pack 打包的独立 Conda 环境
+│                       # (Python + CUDA 版 PyTorch/torchvision/torchaudio
+│                       #  + ComfyUI 全部依赖 + ComfyUI-Manager 及其依赖/cm-cli)
+├── ComfyUI/            # 官方纯净源码（已清掉 .git / user / temp / __pycache__）
+├── build-info.txt      # 构建元信息（版本号、commit、Python/CUDA、时间等）
+├── pip-freeze.txt      # 完整 pip 依赖清单（查版本/排错用）
+└── conda-explicit.txt  # 完整 conda 包清单（查版本/排错用）
+```
+
+> 不包含第三方插件、模型文件、用户数据与启动脚本。
 
 ## 手动触发构建
 
