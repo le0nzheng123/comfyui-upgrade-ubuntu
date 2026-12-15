@@ -1,68 +1,50 @@
 # ComfyUI Linux NVIDIA 整合包
 
-按需手动为 **Linux x86_64 + NVIDIA GPU** 构建独立 Conda 版 ComfyUI 整合包，默认跟随 ComfyUI 官方最新正式 Windows NVIDIA 发布版（不额外锁定 `comfyui_manager` 等依赖版本）。
+通过 GitHub Actions 为 **Linux x86_64 + NVIDIA GPU** 按需构建独立可迁移的 Conda 版 ComfyUI 整合包，默认跟随 ComfyUI 官方最新正式 Windows NVIDIA 发布版。
 
-## 整合包内容与边界
+## 整合包内容
 
-- **包含**：
-  - 独立可迁移 Conda 环境（Python、NVIDIA CUDA 版 PyTorch、ComfyUI 依赖）。
-  - 指定官方 tag 的 ComfyUI 源码。
-  - 官方 `manager_requirements.txt` 指定的 ComfyUI-Manager 及其依赖。
-  - 构建记录：`build-info.txt`、`pip-freeze.txt`、`conda-explicit.txt`（仅用于排错，不锁死后续构建）。
-- **不包含**：
-  - 自定义启动脚本、插件安装脚本、第三方插件、模型文件与个人数据。
+- **包含**：独立可迁移 Conda 环境（Python、CUDA 版 PyTorch、ComfyUI 及 ComfyUI-Manager 依赖）、指定 tag 的 ComfyUI 纯净源码、构建清单（`build-info.txt`、`pip-freeze.txt`、`conda-explicit.txt`）。
+- **不包含**：第三方插件、模型文件、用户数据与启动脚本。
 
----
+## 手动触发构建
 
-## 一、手动触发构建（GitHub Actions）
-
-本仓库**已关闭定时构建**，仅在需要升级时手动触发。
-
-1. 打开仓库 **Actions → Build ComfyUI Linux → Run workflow**。
-2. 按需选择参数：
+打开 **Actions → Build ComfyUI Linux → Run workflow**，按需选择参数后运行（约 10～20 分钟）：
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `comfyui_tag` | 留空 | 留空自动选择官方最新已上传 `ComfyUI_windows_portable_nvidia.7z` 的正式 Release；也可手动填 tag（如 `v0.47.0`） |
+| `comfyui_tag` | 留空 | 留空自动选择官方最新带 `ComfyUI_windows_portable_nvidia.7z` 的正式 Release；也可手动指定 tag（如 `v0.49.0`） |
 | `python_version` | `3.13` | 可选 `3.13` / `3.12` |
-| `cuda` | `cu130` | 可选 `cu130` / `cu128` / `cu126`（仅针对 NVIDIA GPU） |
+| `cuda` | `cu130` | 可选 `cu130` / `cu128` / `cu126` |
 
-3. 点击 **Run workflow** 等待完成（通常 15～20 分钟）。构建会自动完成：
-   - 按指定 CUDA 分支安装 PyTorch，并按官方 `requirements.txt` 与 `manager_requirements.txt` 安装依赖；
-   - 执行 `pip check`、模块导入、`cm-cli` 检查和 CPU 启动冒烟测试；
-   - 使用 `conda-pack` 打包环境并按每卷 ≤ 1900 MiB 分卷，生成 `.parts` 清单与 `SHA256SUMS`；
-   - 全部通过后自动发布到本仓库 **Releases**（每次手动构建带独立 `build<run_id>-<attempt>` 后缀，不覆盖旧版本）。
+构建完成后自动完成依赖检查、CPU 启动冒烟测试、`conda-pack` 分卷打包（每卷 ≤ 1900 MiB）并发布到 **Releases**。
 
-> 说明：GitHub runner 无 NVIDIA GPU，CI 仅验证 CPU 启动与依赖完整性；发布包本身是 NVIDIA CUDA 版，GPU 推理需在目标环境验证。
+> GitHub runner 无 GPU，CI 仅验证依赖完整性与 CPU 启动；实际 GPU 推理需在目标 Linux 环境（`glibc >= 2.35`，推荐 Ubuntu 22.04/24.04）验证。
 
----
+## 使用发布产物
 
-## 二、发布产物说明
+下载同一 Release 下的全部 `.part*`、`.parts` 与 `SHA256SUMS` 到同一目录：
 
-每次构建完成后，会在本仓库 **Releases** 中发布以下附件：
+```bash
+sha256sum -c SHA256SUMS
+cat comfyui-*.tar.gz.part* | tar -xz -C ./bundle
 
-```text
-comfyui-....tar.gz.part000
-comfyui-....tar.gz.part001    # 如有多个分卷
-comfyui-....tar.gz.parts      # 分卷清单
-SHA256SUMS                    # 校验文件
+# 解压独立 Conda 环境并修复路径（修复后请勿再移动环境目录）
+mkdir -p /path/to/comfyui-env
+tar -xzf ./bundle/env.tar.gz -C /path/to/comfyui-env
+source /path/to/comfyui-env/bin/activate && conda-unpack
 ```
 
----
-
-## 三、仓库文件说明
+## 仓库结构
 
 ```text
-.github/workflows/build.yml   手动构建与 Release 发布 workflow
-.github/workflows/check.yml   提交时检查脚本语法与单元测试
-scripts/select_release.py     筛选官方正式 Windows NVIDIA Release
-scripts/build.sh              安装依赖、检查导入、CPU 冒烟测试与分卷打包
-scripts/smoke-test.sh         CI 中的临时 CPU 启动检查
+.github/workflows/build.yml   手动构建与 Release 发布
+.github/workflows/check.yml   脚本语法检查与单元测试
+scripts/select_release.py     筛选 ComfyUI 官方正式 Release
+scripts/build.sh              环境构建、冒烟测试与分卷打包
+scripts/smoke-test.sh         CI 中的 CPU 启动检查
 ```
 
-## 官方参考
+## License
 
-- [ComfyUI Releases](https://github.com/Comfy-Org/ComfyUI/releases)
-- [ComfyUI 手动安装](https://github.com/Comfy-Org/ComfyUI#manual-install-windows-linux)
-- [ComfyUI Manager](https://github.com/Comfy-Org/ComfyUI-Manager/tree/manager-v4)
-- [conda-pack 环境部署](https://conda.github.io/conda-pack/)
+[MIT](LICENSE)
